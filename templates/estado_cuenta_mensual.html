@@ -25,6 +25,7 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 <div>
 <a href="/tesoreria" class="btn btn-light btn-sm fw-bold">← TESORERIA</a>
 <a href="/menu" class="btn btn-warning btn-sm fw-bold ms-1">MENU</a>
+<a href="/tesoreria/estado-cuenta-semestral?anio={{ anio_filtro }}&semestre={{ semestre_filtro }}" class="btn btn-success btn-sm fw-bold ms-1" style="font-size:11px;">📊 REPORTE SEMESTRAL</a>
 <button class="btn btn-outline-light btn-sm ms-1" onclick="window.print()" style="font-size:10px;">🖨️ IMPRIMIR</button>
 </div>
 </div>
@@ -64,7 +65,7 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 <option value="1" {% if semestre_filtro==1 %}selected{% endif %}>ENERO - JUNIO</option>
 <option value="2" {% if semestre_filtro==2 %}selected{% endif %}>JULIO - DICIEMBRE</option>
 </select>
-<button type="submit" class="btn btn-success btn-sm fw-bold ms-2">GENERAR REPORTE SEMESTRAL</button>
+<button type="submit" class="btn btn-success fw-bold ms-2" style="font-size:13px; padding:6px 16px;">📊 GENERAR REPORTE SEMESTRAL →</button>
 </form>
 <span class="badge bg-success" style="font-size:10px;">ENE-JUN / JUL-DIC - POR ANO</span>
 </div>
