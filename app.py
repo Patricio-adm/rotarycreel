@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_BOTON-SUBIR-SISTEMA_V6"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_SEPARADOR-MILES_V8"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_BOTON-SUBIR-SISTEMA_V6"
+APP_VERSION = "2026-11-23_SEPARADOR-MILES_V8"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -15,6 +15,15 @@ from datetime import datetime, date, timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
+
+# FILTRO JINJA |miles: 192994.40 -> 192,994.40 (coma separador de miles, 2 decimales)
+def _fmt_miles(v):
+    try:
+        return f"{float(v or 0):,.2f}"
+    except Exception:
+        return "0.00"
+app.jinja_env.filters['miles'] = _fmt_miles
+
 app.secret_key = os.getenv('SECRET_KEY', 'clave_secreta_rotary_creel_2026')
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
 
@@ -1483,33 +1492,45 @@ def _anotar_etiquetas_ingresos(ingresos):
     return ingresos
 
 
-def _balance_mes_por_nombre(mes_str):
-    """Balance (ingresos - egresos) de UN mes, sin contar saldo inicial. Sirve para arrastrar el saldo."""
+def _totales_mes(mes_str):
+    """Totales de UN mes (cuotas, proyectos, otros ingresos, gastos) + listas detalle. Sin saldo inicial."""
+    m_txt = (mes_str or "").strip().upper()
+    pagos = PagoCuota.query.filter(func.upper(func.trim(PagoCuota.mes_anio)) == m_txt).all()
+    ings = IngresoExtraordinario.query.filter(func.upper(func.trim(IngresoExtraordinario.mes_anio)) == m_txt).order_by(IngresoExtraordinario.fecha.desc()).all()
+    cuotas_hist = [i for i in ings if (i.tipo or '').strip().upper() == 'CUOTAS SOCIALES']
+    total_cuotas_hist = sum([(i.monto or 0) for i in cuotas_hist]) if cuotas_hist else 0
+    total_cuotas = (sum([(x.monto or 0) for x in pagos]) if pagos else 0) + total_cuotas_hist
+    pagos_list = sorted(list(pagos) + _renglones_cuotas_sociales_historico(cuotas_hist), key=lambda x: x.fecha_pago or date(2024,11,23), reverse=True)
+    otros_list = [i for i in ings if (i.tipo or '').strip().upper() != 'CUOTAS SOCIALES']
+    total_otros = sum([(i.monto or 0) for i in otros_list]) if otros_list else 0
+    g_admin = Gasto.query.filter(func.upper(func.trim(Gasto.mes_anio)) == m_txt, Gasto.centro_costo == 'ADMINISTRATIVO').order_by(Gasto.fecha.desc()).all()
+    g_proy = Gasto.query.filter(func.upper(func.trim(Gasto.mes_anio)) == m_txt, Gasto.centro_costo == 'PROYECTO').order_by(Gasto.fecha.desc()).all()
+    total_g_admin = sum([(g.monto or 0) for g in g_admin]) if g_admin else 0
+    total_g_proy = sum([(g.monto or 0) for g in g_proy]) if g_proy else 0
     try:
-        m_txt = (mes_str or "").strip().upper()
-        pagos = PagoCuota.query.filter(func.upper(func.trim(PagoCuota.mes_anio)) == m_txt).all()
-        ings = IngresoExtraordinario.query.filter(func.upper(func.trim(IngresoExtraordinario.mes_anio)) == m_txt).all()
-        cuotas_hist = sum([(i.monto or 0) for i in ings if (i.tipo or '').strip().upper() == 'CUOTAS SOCIALES'])
-        cuotas = (sum([(x.monto or 0) for x in pagos]) if pagos else 0) + cuotas_hist
-        otros = sum([(i.monto or 0) for i in ings if (i.tipo or '').strip().upper() != 'CUOTAS SOCIALES'])
-        g_admin = Gasto.query.filter(func.upper(func.trim(Gasto.mes_anio)) == m_txt, Gasto.centro_costo == 'ADMINISTRATIVO').all()
-        g_proy = Gasto.query.filter(func.upper(func.trim(Gasto.mes_anio)) == m_txt, Gasto.centro_costo == 'PROYECTO').all()
-        g_total = (sum([(g.monto or 0) for g in g_admin]) if g_admin else 0) + (sum([(g.monto or 0) for g in g_proy]) if g_proy else 0)
-        try:
-            mes_num = MESES_NOMBRES.index(m_txt.split()[0]) + 1
-            anio_num = int(m_txt.split()[1])
-            evs = EventoProyecto.query.filter(func.extract('month', EventoProyecto.fecha_evento) == mes_num, func.extract('year', EventoProyecto.fecha_evento) == anio_num).all()
-            proy = sum([(e.monto_recaudado or 0) for e in evs]) if evs else 0
-        except Exception:
-            proy = 0
-        return cuotas + otros + proy - g_total
+        mes_num = MESES_NOMBRES.index(m_txt.split()[0]) + 1
+        anio_num = int(m_txt.split()[1])
+        evs = EventoProyecto.query.filter(func.extract('month', EventoProyecto.fecha_evento) == mes_num, func.extract('year', EventoProyecto.fecha_evento) == anio_num).all()
+        total_proy = sum([(e.monto_recaudado or 0) for e in evs]) if evs else 0
+    except Exception:
+        evs = []; total_proy = 0
+    return {'mes': mes_str, 'cuotas': total_cuotas, 'proyectos': total_proy, 'otros': total_otros,
+            'gastos_admin': total_g_admin, 'gastos_proy': total_g_proy,
+            'ingresos': total_cuotas + total_proy + total_otros, 'egresos': total_g_admin + total_g_proy,
+            'balance': total_cuotas + total_proy + total_otros - total_g_admin - total_g_proy,
+            'pagos_cuotas': pagos_list, 'ingresos_extra': otros_list, 'gastos_admin_list': g_admin,
+            'gastos_proy_list': g_proy, 'eventos': evs}
+
+def _balance_mes_por_nombre(mes_str):
+    """Balance (ingresos - egresos) de UN mes, sin saldo inicial. Sirve para arrastrar el saldo."""
+    try:
+        return _totales_mes(mes_str)['balance']
     except Exception:
         return 0.0
 
 def _saldo_inicial_mes(mes_filtro, saldo_fundacion):
-    """Saldo con el que ABRE el mes: fundacion (9000) + suma de balances de TODOS los meses anteriores.
-    NOV 2024 abre con fundacion. DIC 2024 abre con 9000 + balance NOV (-6312) = 2688. Etc.
-    Devuelve (saldo_apertura, etiqueta, mes_anterior_str)."""
+    """Saldo con el que ABRE el mes: fundacion (9000) + balances de TODOS los meses anteriores.
+    NOV 2024 abre con fundacion. DIC 2024 abre con 9000 + balance NOV. Devuelve (saldo, etiqueta, mes_anterior)."""
     try:
         m_txt = (mes_filtro or "").strip().upper()
         mes_num = MESES_NOMBRES.index(m_txt.split()[0]) + 1
@@ -1525,7 +1546,6 @@ def _saldo_inicial_mes(mes_filtro, saldo_fundacion):
         m += 1
         if m > 12:
             m = 1; y += 1
-    # Mes anterior al que se consulta
     pm, py = (mes_num - 1, anio_num) if mes_num > 1 else (12, anio_num - 1)
     mes_ant = f"{MESES_NOMBRES[pm-1]} {py}"
     return saldo, f"SALDO MES ANTERIOR ({mes_ant})", mes_ant
@@ -1564,9 +1584,15 @@ def estado_cuenta_mensual():
 
     config = ConfiguracionTesoreria.query.first()
     saldo_fundacion = float(config.saldo_inicial or 0.0) if config else 0.0
-    # FIX ARRASTRE: el mes abre con el SALDO ACUMULADO del mes anterior, no con 9000 siempre
-    # NOV 2024 abre con 9000, DIC 2024 abre con 9000 + balance NOV = 2688, etc.
+    # ARRASTRE V4: el mes abre con el SALDO ACUMULADO del mes anterior, no con 9000 siempre
     saldo_inicial, etiqueta_saldo_inicial, mes_anterior = _saldo_inicial_mes(mes_filtro, saldo_fundacion)
+    # Para el filtro SEMESTRAL: anios registrados (2024..actual) + semestre del mes que se esta viendo
+    anios_lista = list(range(2024, datetime.now().year + 1))
+    try:
+        _mn = MESES_NOMBRES.index(mes_filtro.strip().upper().split()[0]) + 1
+        anio_filtro = int(mes_filtro.strip().split()[1]); semestre_filtro = 1 if _mn <= 6 else 2
+    except Exception:
+        anio_filtro = datetime.now().year; semestre_filtro = 1 if datetime.now().month <= 6 else 2
     mi_socio = get_mi_socio()
 
     # CUOTAS MES
@@ -1630,6 +1656,9 @@ def estado_cuenta_mensual():
                            saldo_inicial=saldo_inicial,
                            etiqueta_saldo_inicial=etiqueta_saldo_inicial,
                            mes_anterior=mes_anterior,
+                           anios_lista=anios_lista,
+                           anio_filtro=anio_filtro,
+                           semestre_filtro=semestre_filtro,
                            pagos_cuotas=pagos_cuotas,
                            total_cuotas_mes=total_cuotas_mes,
                            num_pagos_cuotas=len(pagos_cuotas),
@@ -1724,6 +1753,67 @@ def estado_cuenta_pdf_mensual():
                            balance_acumulado=balance_acumulado,
                            fecha_generacion=fecha_gen)
 
+
+
+@app.route('/tesoreria/estado-cuenta-semestral')
+def estado_cuenta_semestral():
+    # REPORTE SEMESTRAL: ENE-JUN o JUL-DIC de un anio. TODOS pueden verlo (igual que el mensual).
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    try:
+        anio = int(request.args.get('anio', datetime.now().year))
+    except Exception:
+        anio = datetime.now().year
+    try:
+        semestre = int(request.args.get('semestre', 1 if datetime.now().month <= 6 else 2))
+    except Exception:
+        semestre = 1
+    if semestre not in (1, 2):
+        semestre = 1
+    anio = max(2024, min(anio, datetime.now().year + 1))
+    meses_nums = [1, 2, 3, 4, 5, 6] if semestre == 1 else [7, 8, 9, 10, 11, 12]
+    meses_str = [f"{MESES_NOMBRES[m-1]} {anio}" for m in meses_nums]
+    # El club se fundo en NOV 2024: en ENE-JUN 2024 no hay meses validos
+    meses_str = [ms for ms in meses_str if not (anio == 2024 and MESES_NOMBRES.index(ms.split()[0]) + 1 < 11)]
+    config = ConfiguracionTesoreria.query.first()
+    saldo_fundacion = float(config.saldo_inicial or 0.0) if config else 0.0
+    if meses_str:
+        saldo_inicial, etiqueta_saldo_inicial, mes_anterior = _saldo_inicial_mes(meses_str[0], saldo_fundacion)
+    else:
+        saldo_inicial, etiqueta_saldo_inicial, mes_anterior = float(saldo_fundacion or 0.0), "SALDO INICIAL (FUNDACIÓN)", None
+    detalle_meses = []
+    saldo_corrido = saldo_inicial
+    tot_cuotas = tot_proy = tot_otros = tot_gadm = tot_gproy = 0.0
+    pagos_all = []; gastos_all = []; ingresos_extra_all = []; eventos_all = []
+    for ms in meses_str:
+        tot = _totales_mes(ms)
+        saldo_corrido += tot['balance']
+        detalle_meses.append({'mes': ms, 'cuotas': tot['cuotas'], 'proyectos': tot['proyectos'], 'otros': tot['otros'],
+                              'gastos_admin': tot['gastos_admin'], 'gastos_proy': tot['gastos_proy'],
+                              'ingresos': tot['ingresos'], 'egresos': tot['egresos'], 'balance': tot['balance'],
+                              'saldo_acumulado': saldo_corrido})
+        tot_cuotas += tot['cuotas']; tot_proy += tot['proyectos']; tot_otros += tot['otros']
+        tot_gadm += tot['gastos_admin']; tot_gproy += tot['gastos_proy']
+        pagos_all += tot['pagos_cuotas']; gastos_all += tot['gastos_admin_list'] + tot['gastos_proy_list']
+        ingresos_extra_all += tot['ingresos_extra']; eventos_all += tot['eventos']
+    total_ingresos = tot_cuotas + tot_proy + tot_otros
+    total_egresos = tot_gadm + tot_gproy
+    balance_semestre = total_ingresos - total_egresos
+    saldo_final = saldo_inicial + balance_semestre
+    titulo_periodo = f"ENERO - JUNIO {anio}" if semestre == 1 else f"JULIO - DICIEMBRE {anio}"
+    anios_lista = list(range(2024, datetime.now().year + 1))
+    return render_template('estado_cuenta_semestral.html',
+                           anio=anio, semestre=semestre, titulo_periodo=titulo_periodo,
+                           meses_semestre=meses_str, detalle_meses=detalle_meses,
+                           saldo_inicial=saldo_inicial, etiqueta_saldo_inicial=etiqueta_saldo_inicial,
+                           mes_anterior=mes_anterior,
+                           total_cuotas=tot_cuotas, total_proyectos=tot_proy, total_otros=tot_otros,
+                           total_gastos_admin=tot_gadm, total_gastos_proy=tot_gproy,
+                           total_ingresos=total_ingresos, total_egresos=total_egresos,
+                           balance_semestre=balance_semestre, saldo_final=saldo_final,
+                           pagos_cuotas=pagos_all, gastos_semestre=sorted(gastos_all, key=lambda g: g.fecha or date(2024,11,23), reverse=True),
+                           ingresos_extra=ingresos_extra_all, eventos_semestre=eventos_all,
+                           anios_lista=anios_lista)
 
 @app.route('/tesoreria/recaudacion-mensual')
 def recaudacion_mensual():
