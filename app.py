@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_FIX-MILES-PARENTESIS_V9"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_BOTON-SEMESTRAL-VISIBLE_V10"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_FIX-MILES-PARENTESIS_V9"
+APP_VERSION = "2026-11-23_BOTON-SEMESTRAL-VISIBLE_V10"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -1788,7 +1788,7 @@ def estado_cuenta_semestral():
     for ms in meses_str:
         tot = _totales_mes(ms)
         saldo_corrido += tot['balance']
-        detalle_meses.append({'mes': ms, 'cuotas': tot['cuotas'], 'proyectos': tot['proyectos'], 'otros': tot['otros'],
+        detalle_meses.append({'mes': ms, 'num_pagos': len(tot['pagos_cuotas']), 'cuotas': tot['cuotas'], 'proyectos': tot['proyectos'], 'otros': tot['otros'],
                               'gastos_admin': tot['gastos_admin'], 'gastos_proy': tot['gastos_proy'],
                               'ingresos': tot['ingresos'], 'egresos': tot['egresos'], 'balance': tot['balance'],
                               'saldo_acumulado': saldo_corrido})
