@@ -15,7 +15,7 @@
 <tr><td>CUOTAS SOCIALES RECAUDADAS {{ titulo_periodo }} ({{ pagos_cuotas|length }} pagos)</td><td class="text-end monto-pos">+ ${{ total_cuotas|miles }}</td></tr>
 <tr><td>INGRESOS POR PROYECTOS / APORTES {{ titulo_periodo }} ({{ eventos_semestre|length }} eventos)</td><td class="text-end monto-pos">+ ${{ total_proyectos|miles }}</td></tr>
 <tr><td>OTROS INGRESOS {{ titulo_periodo }} ({{ ingresos_extra|length }} ingresos)</td><td class="text-end monto-pos" style="color:#17a2b8; font-weight:900;">+ ${{ total_otros|miles }}</td></tr>
-<tr class="table-success fw-bold"><td>TOTAL INGRESOS {{ titulo_periodo }}</td><td class="text-end">${{ total_ingresos + saldo_inicial|miles }}</td></tr>
+<tr class="table-success fw-bold"><td>TOTAL INGRESOS {{ titulo_periodo }}</td><td class="text-end">${{ (total_ingresos + saldo_inicial)|miles }}</td></tr>
 <tr><td colspan="2" style="height:8px; background:#f4f6f9; border:none;"></td></tr>
 <tr class="table-light"><td colspan="2" class="fw-bold text-center" style="background:#dc3545; color:white;">EGRESOS DEL SEMESTRE</td></tr>
 <tr><td>GASTOS ADMINISTRATIVOS (De cuotas)</td><td class="text-end monto-neg">- ${{ total_gastos_admin|miles }}</td></tr>
@@ -26,8 +26,8 @@
 <tr class="{% if saldo_final>=0 %}table-success{% else %}table-danger{% endif %} fw-bold"><td>SALDO ACUMULADO AL FINAL DE {{ titulo_periodo }} (Incluye {{ etiqueta_saldo_inicial }})</td><td class="text-end" style="font-size:12px;">${{ saldo_final|miles }}</td></tr>
 </table></div></div></div>
 <div class="col-md-4"><div class="card shadow-sm h-100"><div class="card-header bg-success text-white fw-bold" style="font-size:11px;">DESGLOSE SALDOS {{ titulo_periodo }}</div><div class="card-body p-2" style="font-size:10px;">
-<div class="d-flex justify-content-between mb-1"><span>Saldo Cuotas (Cuotas - Gastos Admin):</span><strong>${{ total_cuotas-total_gastos_admin|miles }}</strong></div>
-<div class="d-flex justify-content-between mb-1"><span>Saldo Proyectos (Ingresos - Gastos Proy):</span><strong>${{ total_proyectos-total_gastos_proy|miles }}</strong></div>
+<div class="d-flex justify-content-between mb-1"><span>Saldo Cuotas (Cuotas - Gastos Admin):</span><strong>${{ (total_cuotas-total_gastos_admin)|miles }}</strong></div>
+<div class="d-flex justify-content-between mb-1"><span>Saldo Proyectos (Ingresos - Gastos Proy):</span><strong>${{ (total_proyectos-total_gastos_proy)|miles }}</strong></div>
 <div class="d-flex justify-content-between mb-1"><span>Saldo Otros Ingresos:</span><strong class="monto-pos" style="color:#17a2b8;">+ ${{ total_otros|miles }}</strong></div><hr>
 <div class="text-center"><strong style="font-size:12px;">SALDO FINAL EN CAJA<br>${{ saldo_final|miles }}</strong><br><small style="font-size:8px; text-transform:none;">{{ etiqueta_saldo_inicial }} + Todos los ingresos - Todos los egresos</small></div>
 </div></div></div></div>
