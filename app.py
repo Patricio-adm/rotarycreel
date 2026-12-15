@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_RECAUDACION-EDITAR_V21"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_GASTOS-EDITAR_V18"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_RECAUDACION-EDITAR_V21"
+APP_VERSION = "2026-11-23_GASTOS-EDITAR_V18"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -1335,10 +1335,7 @@ def tesoreria_gastos():
     if session.get('rol') not in ROLES_TESORERIA:
         return redirect(url_for('tesoreria_mis_estados'))
     mes_filtro = request.args.get('mes', 'TODOS')
-    if mes_filtro == 'TODOS':
-        gastos_mes = Gasto.query.order_by(Gasto.fecha.desc()).all()
-    else:
-        gastos_mes = Gasto.query.filter_by(mes_anio=mes_filtro).order_by(Gasto.fecha.desc()).all()
+    gastos_mes = Gasto.query.filter_by(mes_anio=mes_filtro).order_by(Gasto.fecha.desc()).all()
     total_admin = sum([g.monto for g in gastos_mes if g.centro_costo == 'ADMINISTRATIVO'])
     total_proyecto = sum([g.monto for g in gastos_mes if g.centro_costo == 'PROYECTO'])
     proyectos = Proyecto.query.filter_by(activo=True).all()
@@ -2005,200 +2002,84 @@ def estado_cuenta_semestral():
 
 @app.route('/tesoreria/recaudacion-mensual')
 def recaudacion_mensual():
-    # RECAUDACION MENSUAL REDISEÑADA: todos los ingresos (cuotas, proyectos, donaciones, otros)
-    # con filtro por AÑO, MES y TIPO. Solo ADMIN/PRESIDENTE/TESORERO.
+    # REGLA CORREGIDA: recaudacion NO es estado de cuenta, solo ADMIN/PRESIDENTE/TESORERO
     if 'user_id' not in session:
         return redirect(url_for('login'))
     if solo_estado_cuenta():
         return redirect(url_for('estado_cuenta_mensual'))
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
     total_socios = Socio.query.filter_by(es_activo=True).count()
     if total_socios == 0:
         total_socios = 12
     cuota_mensual = 500
     esperado_por_mes = total_socios * cuota_mensual
-
-    # Meses desde la fundacion (NOV 2024) hasta hoy, mas reciente primero
-    meses_todos = []
-    _y, _m = 2024, 11
-    _now = datetime.now()
-    while (_y, _m) <= (_now.year, _now.month):
-        meses_todos.append(f"{MESES_NOMBRES[_m-1]} {_y}")
-        _m += 1
-        if _m > 12:
-            _m = 1; _y += 1
-    meses_todos = list(reversed(meses_todos))
-    anios_disponibles = sorted(set([m.split()[-1] for m in meses_todos]), reverse=True)
-
-    anio_filtro = request.args.get('anio', 'TODOS')
-    mes_filtro = request.args.get('mes', 'TODOS')
-    tipo_filtro = request.args.get('tipo', 'TODOS')
-
-    pagos = PagoCuota.query.all()
-    eventos = EventoProyecto.query.all()
-    extras = IngresoExtraordinario.query.all()
-
-    def mes_de_fecha(f):
-        if not f:
-            return None
-        return f"{MESES_NOMBRES[f.month-1]} {f.year}"
-
-    def mes_clave(m):
-        return (m or '').strip().upper()
-
-    # RESUMEN MENSUAL: un renglon por mes con los 4 tipos de ingreso
-    resumen = []
-    for mes in meses_todos:
-        if anio_filtro != 'TODOS' and not mes.endswith(anio_filtro):
-            continue
-        if mes_filtro != 'TODOS' and mes != mes_filtro:
-            continue
-        cuotas = sum([p.monto or 0 for p in pagos if mes_clave(p.mes_anio) == mes.upper()])
-        proyectos = sum([e.monto_recaudado or 0 for e in eventos if mes_de_fecha(e.fecha_evento) == mes])
-        donaciones = sum([x.monto or 0 for x in extras if mes_clave(x.mes_anio) == mes.upper() and (x.tipo or '').strip().upper() == 'DONACION'])
-        otros = sum([x.monto or 0 for x in extras if mes_clave(x.mes_anio) == mes.upper() and (x.tipo or '').strip().upper() != 'DONACION'])
-        total = cuotas + proyectos + donaciones + otros
-        porc = (cuotas / esperado_por_mes * 100) if esperado_por_mes else 0
-        resumen.append({'mes': mes, 'cuotas': cuotas, 'proyectos': proyectos, 'donaciones': donaciones, 'otros': otros, 'total': total, 'esperado': esperado_por_mes, 'porc_cuotas': porc})
-
-    tot_cuotas = sum([r['cuotas'] for r in resumen])
-    tot_proyectos = sum([r['proyectos'] for r in resumen])
-    tot_donaciones = sum([r['donaciones'] for r in resumen])
-    tot_otros = sum([r['otros'] for r in resumen])
-    tot_general = tot_cuotas + tot_proyectos + tot_donaciones + tot_otros
-    tot_esperado = len(resumen) * esperado_por_mes
-    porc_general = (tot_cuotas / tot_esperado * 100) if tot_esperado else 0
-
-    # DETALLE UNIFICADO: todos los movimientos segun filtros (AÑO y MES afectan a todo, TIPO solo al detalle)
-    movimientos = []
-    for p in pagos:
-        mes_p = mes_clave(p.mes_anio)
-        if mes_filtro != 'TODOS' and mes_p != mes_filtro.upper():
-            continue
-        if anio_filtro != 'TODOS' and not mes_p.endswith(anio_filtro):
-            continue
-        if tipo_filtro not in ('TODOS', 'CUOTAS'):
-            continue
-        nombre_socio = p.socio.nombre_completo if getattr(p, 'socio', None) else ''
-        movimientos.append({'id': p.id, 'origen': 'CUOTA', 'mes': mes_p, 'fecha': p.fecha_pago, 'tipo': 'CUOTA SOCIAL', 'concepto': 'CUOTA SOCIAL', 'detalle': nombre_socio, 'monto': p.monto or 0})
-    for e in eventos:
-        mes_e = mes_de_fecha(e.fecha_evento)
-        if not mes_e:
-            continue
-        if mes_filtro != 'TODOS' and mes_e != mes_filtro:
-            continue
-        if anio_filtro != 'TODOS' and not mes_e.endswith(anio_filtro):
-            continue
-        if tipo_filtro not in ('TODOS', 'PROYECTOS'):
-            continue
-        nombre_proy = e.proyecto.nombre if getattr(e, 'proyecto', None) else ''
-        movimientos.append({'id': e.id, 'origen': 'EVENTO', 'mes': mes_e.upper(), 'fecha': e.fecha_evento, 'tipo': 'PROYECTO', 'concepto': (e.nombre or '').upper(), 'detalle': nombre_proy, 'monto': e.monto_recaudado or 0})
-    for x in extras:
-        mes_x = mes_clave(x.mes_anio)
-        if mes_filtro != 'TODOS' and mes_x != mes_filtro.upper():
-            continue
-        if anio_filtro != 'TODOS' and not mes_x.endswith(anio_filtro):
-            continue
-        tipo_x = (x.tipo or '').strip().upper()
-        if tipo_filtro == 'DONACIONES' and tipo_x != 'DONACION':
-            continue
-        if tipo_filtro == 'OTROS' and tipo_x == 'DONACION':
-            continue
-        if tipo_filtro in ('CUOTAS', 'PROYECTOS'):
-            continue
-        etiqueta = 'DONACION' if tipo_x == 'DONACION' else 'OTRO INGRESO'
-        movimientos.append({'id': x.id, 'origen': 'EXTRA', 'mes': mes_x, 'tipo_original': tipo_x, 'referencia': (x.referencia or ''), 'fecha': x.fecha, 'tipo': etiqueta, 'concepto': (x.concepto or '').upper(), 'detalle': (x.origen or '-'), 'monto': x.monto or 0})
-    movimientos.sort(key=lambda m: (m['fecha'] or date.min), reverse=True)
-
+    anios_disponibles = sorted(list(set([m.split()[-1] for m in MESES_CONTROL if m.split()[-1].isdigit()])))
+    if not anios_disponibles:
+        anios_disponibles = ["2025", "2026"]
+    anio_filtro = request.args.get('anio', None)
+    def calcular_meses(lista_meses):
+        resultado = []
+        total_recibido = 0
+        for mes in lista_meses:
+            pagos_mes = PagoCuota.query.filter(func.upper(func.trim(PagoCuota.mes_anio)) == mes.strip().upper()).all()
+            recibido = sum([p.monto for p in pagos_mes]) if pagos_mes else 0
+            esperado = esperado_por_mes
+            diferencia = esperado - recibido
+            porcentaje = (recibido / esperado * 100) if esperado > 0 else 0
+            tipo = "ESTADISTICO" if "2025" in mes else "CAJA"
+            resultado.append({'mes': mes, 'recibido': recibido, 'esperado': esperado, 'diferencia': diferencia, 'porcentaje': porcentaje, 'num_pagos': len(pagos_mes), 'tipo': tipo})
+            total_recibido += recibido
+        return resultado, total_recibido
+    if anio_filtro and anio_filtro in anios_disponibles:
+        meses_filtrados = [m for m in MESES_CONTROL if anio_filtro in m]
+        meses_data, total_filtrado = calcular_meses(meses_filtrados)
+        meses_2025 = []; meses_2026 = []; meses_2027 = []
+        if anio_filtro == "2025": meses_2025 = meses_data
+        elif anio_filtro == "2026": meses_2026 = meses_data
+        else: meses_2027 = meses_data
+        meses_2025_all, total_2025_all = calcular_meses([m for m in MESES_CONTROL if "2025" in m])
+        meses_2026_all, total_2026_all = calcular_meses([m for m in MESES_CONTROL if "2026" in m])
+        meses_2027_all, total_2027_all = calcular_meses([m for m in MESES_CONTROL if "2027" in m])
+    else:
+        meses_2025, total_2025 = calcular_meses([m for m in MESES_CONTROL if "2025" in m])
+        meses_2026, total_2026 = calcular_meses([m for m in MESES_CONTROL if "2026" in m])
+        meses_2027, total_2027 = calcular_meses([m for m in MESES_CONTROL if "2027" in m])
+        meses_2025_all = meses_2025; meses_2026_all = meses_2026; meses_2027_all = meses_2027
+        total_2025_all = total_2025; total_2026_all = total_2026; total_2027_all = total_2027
+        anio_filtro = "TODOS"
+    esperado_2025 = len([m for m in MESES_CONTROL if "2025" in m]) * esperado_por_mes
+    esperado_2026 = len([m for m in MESES_CONTROL if "2026" in m]) * esperado_por_mes
+    esperado_2027 = len([m for m in MESES_CONTROL if "2027" in m]) * esperado_por_mes if any("2027" in m for m in MESES_CONTROL) else 0
+    porc_2025 = (total_2025_all / esperado_2025 * 100) if esperado_2025 else 0
+    porc_2026 = (total_2026_all / esperado_2026 * 100) if esperado_2026 else 0
+    porc_2027 = (total_2027_all / esperado_2027 * 100) if esperado_2027 else 0
+    comparacion_anual = []
+    for anio in anios_disponibles:
+        lista = [m for m in MESES_CONTROL if anio in m]
+        datos, total = calcular_meses(lista)
+        esperado = len(lista) * esperado_por_mes
+        porc = (total / esperado * 100) if esperado else 0
+        tipo = "ESTADISTICO - NO VA A CAJA" if anio == "2025" else "DINERO EN CAJA"
+        comparacion_anual.append({'anio': anio, 'total_recibido': total, 'esperado': esperado, 'porcentaje': porc, 'meses': len(lista), 'tipo': tipo})
     return render_template('recaudacion_mensual.html',
-                           resumen=resumen, movimientos=movimientos,
-                           meses_lista=meses_todos, anios_disponibles=anios_disponibles,
-                           anio_actual=anio_filtro, mes_actual=mes_filtro, tipo_actual=tipo_filtro,
-                           total_socios=total_socios, cuota_mensual=cuota_mensual, esperado_por_mes=esperado_por_mes,
-                           tot_cuotas=tot_cuotas, tot_proyectos=tot_proyectos, tot_donaciones=tot_donaciones,
-                           tot_otros=tot_otros, tot_general=tot_general, tot_esperado=tot_esperado, porc_general=porc_general)
-
-
-
-@app.route('/tesoreria/recaudacion-mensual/editar-cuota/<int:cuota_id>', methods=['POST'])
-def editar_cuota_recaudacion(cuota_id):
-    if 'user_id' not in session or not puede_tesoreria():
-        flash('Solo ADMIN, PRESIDENTE o TESORERO pueden editar.', 'danger')
-        return redirect(url_for('recaudacion_mensual'))
-    pago = PagoCuota.query.get_or_404(cuota_id)
-    anio_f, mes_f, tipo_f = request.form.get('filtro_anio', 'TODOS'), request.form.get('filtro_mes', 'TODOS'), request.form.get('filtro_tipo', 'TODOS')
-    try:
-        monto = float(request.form.get('monto', 0))
-    except:
-        flash('Monto invalido.', 'danger')
-        return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
-    fecha_str = request.form.get('fecha')
-    try:
-        pago.fecha_pago = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else pago.fecha_pago
-    except:
-        pass
-    pago.mes_anio = request.form.get('mes_anio', pago.mes_anio).strip().upper()
-    pago.monto = monto
-    db.session.commit()
-    flash(f'Cuota actualizada: ${monto:,.2f}', 'success')
-    return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
-
-@app.route('/tesoreria/recaudacion-mensual/editar-evento/<int:evento_id>', methods=['POST'])
-def editar_evento_recaudacion(evento_id):
-    if 'user_id' not in session or not puede_tesoreria():
-        flash('Solo ADMIN, PRESIDENTE o TESORERO pueden editar.', 'danger')
-        return redirect(url_for('recaudacion_mensual'))
-    ev = EventoProyecto.query.get_or_404(evento_id)
-    anio_f, mes_f, tipo_f = request.form.get('filtro_anio', 'TODOS'), request.form.get('filtro_mes', 'TODOS'), request.form.get('filtro_tipo', 'TODOS')
-    try:
-        monto = float(request.form.get('monto', 0))
-    except:
-        flash('Monto invalido.', 'danger')
-        return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
-    fecha_str = request.form.get('fecha')
-    try:
-        ev.fecha_evento = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else ev.fecha_evento
-    except:
-        pass
-    ev.nombre = to_upper(request.form.get('nombre', ev.nombre))
-    ev.monto_recaudado = monto
-    db.session.commit()
-    flash(f'Evento actualizado: {ev.nombre} - ${monto:,.2f}', 'success')
-    return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
-
-@app.route('/tesoreria/recaudacion-mensual/editar-extra/<int:ingreso_id>', methods=['POST'])
-def editar_extra_recaudacion(ingreso_id):
-    if 'user_id' not in session or not puede_tesoreria():
-        flash('Solo ADMIN, PRESIDENTE o TESORERO pueden editar.', 'danger')
-        return redirect(url_for('recaudacion_mensual'))
-    ing = IngresoExtraordinario.query.get_or_404(ingreso_id)
-    anio_f, mes_f, tipo_f = request.form.get('filtro_anio', 'TODOS'), request.form.get('filtro_mes', 'TODOS'), request.form.get('filtro_tipo', 'TODOS')
-    try:
-        monto = float(request.form.get('monto', 0))
-    except:
-        flash('Monto invalido.', 'danger')
-        return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
-    fecha_str = request.form.get('fecha')
-    try:
-        ing.fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else ing.fecha
-    except:
-        pass
-    ing.mes_anio = request.form.get('mes_anio', ing.mes_anio).strip().upper()
-    ing.tipo = request.form.get('tipo', ing.tipo).strip().upper()
-    ing.concepto = to_upper(request.form.get('concepto', ing.concepto))
-    ing.monto = monto
-    ing.origen = to_upper(request.form.get('origen', ing.origen))
-    ing.referencia = to_upper(request.form.get('referencia', ing.referencia))
-    if 'comprobante' in request.files:
-        file = request.files['comprobante']
-        if file and file.filename:
-            if file.filename.lower().endswith(('.pdf', '.png', '.jpg', '.jpeg')):
-                contenido = file.read()
-                if len(contenido) <= 15 * 1024 * 1024:
-                    ing.comprobante_nombre = file.filename
-                    ing.comprobante_base64 = base64.b64encode(contenido).decode('utf-8')
-    db.session.commit()
-    flash(f'Ingreso actualizado: {ing.concepto} - ${monto:,.2f}', 'success')
-    return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
+                           total_socios=total_socios,
+                           meses_2025=meses_2025,
+                           meses_2026=meses_2026,
+                           meses_2027=meses_2027,
+                           total_2025=total_2025_all,
+                           total_2026=total_2026_all,
+                           total_2027=total_2027_all,
+                           esperado_2025=esperado_2025,
+                           esperado_2026=esperado_2026,
+                           esperado_2027=esperado_2027,
+                           porc_2025=porc_2025,
+                           porc_2026=porc_2026,
+                           porc_2027=porc_2027,
+                           anios_disponibles=anios_disponibles,
+                           anio_filtro=anio_filtro,
+                           comparacion_anual=comparacion_anual,
+                           cuota_mensual=cuota_mensual)
 
 
 @app.route('/tesoreria/ingresos-extraordinarios')
