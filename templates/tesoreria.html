@@ -16,6 +16,9 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 .tabla-cuotas th { font-size:8px; background:#17458F; color:white; text-align:center; border:1.5px solid #000 !important; padding:4px 2px !important; line-height:1.1; }
 .tabla-cuotas td { font-size:8px; text-align:center; padding:2px 1px !important; border:1px solid #000 !important; line-height:1.1; vertical-align:middle; }
 .socio-col { font-size:8px; text-align:left; min-width:150px; max-width:180px; background:#fff; border-right:2px solid #000 !important; font-weight:700; cursor:pointer; }
+/* SOCIOS FIJOS: la columna de socios queda fija al desplazar la tabla a los lados */
+.tabla-cuotas th.socio-col, .tabla-cuotas td.socio-col { position:sticky; left:0; z-index:2; box-shadow:2px 0 0 #000; }
+.tabla-cuotas thead th.socio-col { z-index:3; }
 .socio-col:hover { background:#e3f2fd !important; }
 .pagado { background:#d4edda !important; color:#155724; font-weight:900; cursor:pointer; }
 .pagado:hover { background:#b1dfbb !important; }
@@ -66,28 +69,22 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 {% endwith %}
 
 <!-- SALDOS ACTUALIZADO CON OTROS INGRESOS -->
-<div class="row mb-2 no-print g-2">
-<div class="col-md-2"><div class="card border-success h-100"><div class="card-body py-2 text-center"><small class="text-muted d-block" style="font-size:7px;">SALDO INICIAL</small><strong class="text-success" style="font-size:13px;">${{ "%.2f"|format(saldo_inicial) }}</strong><button class="btn btn-outline-success btn-sm ms-1" style="font-size:8px; padding:1px 4px;" data-bs-toggle="modal" data-bs-target="#modalSaldo">✏️</button></div></div></div>
-<div class="col-md-2"><div class="card border-primary h-100"><div class="card-body py-2 text-center"><small class="text-muted d-block" style="font-size:7px;">CUOTAS SOCIALES</small><strong class="text-primary" style="font-size:13px;">${{ "%.2f"|format(total_recaudado) }}</strong><br><small style="font-size:6px; color:#666;">HISTORICO</small></div></div></div>
-<div class="col-md-2"><div class="card h-100" style="border:2px solid #28a745;"><div class="card-body py-2 text-center"><small class="text-muted d-block" style="font-size:7px;">INGRESOS PROYECTOS</small><strong style="font-size:13px; color:#28a745;">${{ "%.2f"|format(total_ingresos_proyectos) }}</strong><br><small style="font-size:6px; color:#28a745;">CENTRO COSTOS</small></div></div></div>
-<div class="col-md-2"><div class="card h-100" style="border:2px solid #17a2b8;"><div class="card-body py-2 text-center"><small class="text-muted d-block" style="font-size:7px;">OTROS INGRESOS</small><strong style="font-size:13px; color:#17a2b8;">${{ "%.2f"|format(total_ingresos_extra) }}</strong><br><small style="font-size:6px; color:#17a2b8;">UNICA VEZ</small></div></div></div>
-<div class="col-md-2"><div class="card h-100" style="border:2px solid #dc3545;"><div class="card-body py-2 text-center"><small class="text-muted d-block" style="font-size:7px;">GASTOS TOTALES</small><strong style="font-size:13px; color:#dc3545;">- ${{ "%.2f"|format(total_gastos_admin + total_gastos_proy) }}</strong><br><small style="font-size:6px; color:#666;">ADMIN + PROY</small></div></div></div>
-<div class="col-md-2"><div class="card border-dark h-100" style="background:#e3f7ff;"><div class="card-body py-2 text-center"><small class="text-muted d-block" style="font-size:7px; font-weight:900;">SALDO TOTAL EN CAJA</small><strong style="font-size:14px;">${{ "%.2f"|format(saldo_total_general) }}</strong><br><small style="font-size:6px; color:#17458F;">INICIAL+INGRESOS-GASTOS</small></div></div></div>
-</div>
 
 <!-- TABLA CONTROL MENSUAL -->
 <div class="card shadow-sm" style="border:2px solid #000;">
 <div class="card-header card-header-rotary d-flex justify-content-between" style="border-bottom:2px solid #000;">
 <span>📊 CONTROL MENSUAL DE CUOTAS - T=TRANSFERENCIA E=EFECTIVO | CLIC EN SOCIO PARA INFO | CLIC EN $500 PARA RECIBO CON CAPTURA WHATSAPP</span>
+<span class="d-flex align-items-center gap-2 no-print"><label class="fw-bold mb-0" style="font-size:10px; color:#fff;">AÑO ROTARIO:</label><select id="selAnioRotario" class="form-select form-select-sm fw-bold" style="width:auto; font-size:11px;" onchange="filtrarAnioRotario()"></select></span>
 </div>
 <div class="card-body p-0">
 <div class="table-responsive">
+{% set MESES_NUM = {'ENE':'01','FEB':'02','MAR':'03','ABR':'04','MAY':'05','JUN':'06','JUL':'07','AGO':'08','SEP':'09','OCT':'10','NOV':'11','DIC':'12'} %}
 <table class="table tabla-cuotas mb-0">
 <thead>
 <tr>
 <th class="socio-col" style="background:#17458F; color:white;">SOCIO - CLIC PARA INFO</th>
 {% for mes in meses %}
-<th style="min-width:55px; max-width:65px;">{{ mes.split()[0][:3] }}<br><small style="font-size:6px;">{{ mes.split()[1][2:] if mes.split()|length>1 else '' }}</small></th>
+<th data-mes="{{ mes.split()[1] }}-{{ MESES_NUM[mes.split()[0]] }}" style="min-width:55px; max-width:65px;">{{ mes.split()[0][:3] }}<br><small style="font-size:6px;">{{ mes.split()[1][2:] if mes.split()|length>1 else '' }}</small></th>
 {% endfor %}
 <th style="min-width:60px; background:#000; color:#fff;">TOTAL</th>
 </tr>
@@ -104,20 +101,20 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 <tr style="border-bottom:1.5px solid #000;">
 <td class="socio-col" onclick="abrirModalSocio({{ socio.id }})" title="Clic para ver información del socio">
 {{ socio.nombre_completo }}<br>
-<small style="font-size:6px; color:#666;">No. {{ socio.numero_socio or socio.id }} | ${{ "%.0f"|format(total_socio.value) }} | {{ adeudos_socio.meses|length }} ADEUDOS</small>
+<small class="resumen-socio" style="font-size:6px; color:#666;">No. {{ socio.numero_socio or socio.id }} | ${{ "%.0f"|format(total_socio.value) }} | {{ adeudos_socio.meses|length }} ADEUDOS</small>
 </td>
 {% for mes in meses %}
 {% set pago = socio.pagos|selectattr('mes_anio','equalto',mes)|first if socio.pagos else None %}
 {% if pago %}
-<td class="pagado" onclick="abrirModalRecibo({{ pago.id }})" title="Clic para ver recibo, imprimir y captura WhatsApp">
+<td class="pagado" data-mes="{{ mes.split()[1] }}-{{ MESES_NUM[mes.split()[0]] }}" data-monto="{{ pago.monto }}" onclick="abrirModalRecibo({{ pago.id }})" title="Clic para ver recibo, imprimir y captura WhatsApp">
 <span style="font-size:9px; font-weight:900;">✅ $500</span><br>
 {% if pago.metodo_pago and 'TRANSF' in pago.metodo_pago %}<span class="metodo-T">T</span>{% elif pago.metodo_pago and 'EFECT' in pago.metodo_pago %}<span class="metodo-E">E</span>{% else %}<span style="font-size:7px;">{{ pago.metodo_pago[:1] if pago.metodo_pago else 'E' }}</span>{% endif %}
 </td>
 {% else %}
-<td class="adeudo" style="font-size:7px;">❌<br><span style="font-size:6px;">ADEUDO</span></td>
+<td class="adeudo" data-mes="{{ mes.split()[1] }}-{{ MESES_NUM[mes.split()[0]] }}" style="font-size:7px;">❌<br><span style="font-size:6px;">ADEUDO</span></td>
 {% endif %}
 {% endfor %}
-<td class="fw-bold" style="background:#e9ecef; border-left:2px solid #000 !important; font-size:9px;">${{ "%.0f"|format(total_socio.value) }}</td>
+<td class="fw-bold total-socio" style="background:#e9ecef; border-left:2px solid #000 !important; font-size:9px;">${{ "%.0f"|format(total_socio.value) }}</td>
 </tr>
 {% endfor %}
 </tbody>
@@ -954,6 +951,64 @@ document.addEventListener('input', function(e){
     try { el.setSelectionRange(s, en); } catch(_){}
   }
 });
+</script>
+
+<script>
+// AÑO ROTARIO - CUOTAS SOCIALES: muestra solo las columnas del año rotario elegido.
+// Un año rotario aparece en el selector cuando ya entró (fecha actual >= inicio).
+var ANIOS_ROTARIOS = [
+  {label:'2025/2026', inicio:'2025-06', fin:'2026-06'},
+  {label:'2026/2027', inicio:'2026-07', fin:'2027-07'},
+  {label:'2027/2028', inicio:'2027-06', fin:'2028-07'},
+  {label:'2028/2029', inicio:'2028-07', fin:'2029-07'},
+  {label:'2029/2030', inicio:'2029-07', fin:'2030-07'},
+  {label:'2030/2031', inicio:'2030-07', fin:'2031-07'},
+  {label:'2031/2032', inicio:'2031-07', fin:'2032-07'},
+  {label:'2032/2033', inicio:'2032-07', fin:'2033-07'}
+];
+function construirAniosRotarios(){
+  var sel = document.getElementById('selAnioRotario');
+  if(!sel) return;
+  var hoy = new Date();
+  var hoyYM = hoy.getFullYear() + '-' + String(hoy.getMonth()+1).padStart(2,'0');
+  var def = null;
+  ANIOS_ROTARIOS.forEach(function(a){
+    if(hoyYM >= a.inicio){
+      var op = document.createElement('option');
+      op.value = a.label; op.textContent = 'AÑO ROTARIO ' + a.label;
+      sel.appendChild(op);
+      if(hoyYM >= a.inicio && hoyYM <= a.fin) def = a.label;
+    }
+  });
+  if(def) sel.value = def;
+  else if(sel.options.length) sel.value = sel.options[sel.options.length-1].value;
+  filtrarAnioRotario();
+}
+function filtrarAnioRotario(){
+  var sel = document.getElementById('selAnioRotario');
+  var anio = ANIOS_ROTARIOS.find(function(a){ return a.label === sel.value; });
+  if(!anio) return;
+  document.querySelectorAll('.tabla-cuotas th[data-mes], .tabla-cuotas td[data-mes]').forEach(function(c){
+    var m = c.getAttribute('data-mes');
+    c.style.display = (m >= anio.inicio && m <= anio.fin) ? '' : 'none';
+  });
+  document.querySelectorAll('.tabla-cuotas tbody tr').forEach(function(tr){
+    var total = 0, adeudos = 0;
+    tr.querySelectorAll('td[data-mes]').forEach(function(td){
+      if(td.style.display === 'none') return;
+      if(td.classList.contains('pagado')) total += parseFloat(td.getAttribute('data-monto') || 0);
+      else if(td.classList.contains('adeudo')) adeudos++;
+    });
+    var tdTotal = tr.querySelector('td.total-socio');
+    if(tdTotal) tdTotal.textContent = '$' + Math.round(total).toLocaleString('en-US');
+    var res = tr.querySelector('small.resumen-socio');
+    if(res){
+      var no = res.textContent.split('|')[0].trim();
+      res.textContent = no + ' | $' + Math.round(total).toLocaleString('en-US') + ' | ' + adeudos + ' ADEUDOS';
+    }
+  });
+}
+document.addEventListener('DOMContentLoaded', construirAniosRotarios);
 </script>
 </body>
 </html>
