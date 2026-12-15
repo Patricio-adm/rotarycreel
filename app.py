@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_GASTOS-EDITAR_V18"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_GASTOS-TODOS-ORDENAR_V19"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_GASTOS-EDITAR_V18"
+APP_VERSION = "2026-11-23_GASTOS-TODOS-ORDENAR_V19"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -1335,7 +1335,10 @@ def tesoreria_gastos():
     if session.get('rol') not in ROLES_TESORERIA:
         return redirect(url_for('tesoreria_mis_estados'))
     mes_filtro = request.args.get('mes', 'TODOS')
-    gastos_mes = Gasto.query.filter_by(mes_anio=mes_filtro).order_by(Gasto.fecha.desc()).all()
+    if mes_filtro == 'TODOS':
+        gastos_mes = Gasto.query.order_by(Gasto.fecha.desc()).all()
+    else:
+        gastos_mes = Gasto.query.filter_by(mes_anio=mes_filtro).order_by(Gasto.fecha.desc()).all()
     total_admin = sum([g.monto for g in gastos_mes if g.centro_costo == 'ADMINISTRATIVO'])
     total_proyecto = sum([g.monto for g in gastos_mes if g.centro_costo == 'PROYECTO'])
     proyectos = Proyecto.query.filter_by(activo=True).all()
