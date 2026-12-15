@@ -1,377 +1,218 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
+<html lang="es"><head><meta charset="UTF-8">
 <title>Ingresos por Proyectos - Rotary Creel</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-<style>
-body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size: 12px; background:#f4f6f9; }
-.header-rotary { background:#17458F; color:white; padding:12px 20px; border-bottom:4px solid #F7A81B; }
-.card-menu { border:none; border-radius:12px; border-top:5px solid #17458F; height:120px; display:flex; flex-direction:column; justify-content:center; align-items:center; transition:0.2s; cursor:pointer; }
-.card-menu:hover { transform:translateY(-4px); box-shadow:0 8px 20px rgba(0,0,0,0.15); }
-.card-ingreso { border-top-color:#0d6efd; }
-.card-nuevo-proy { border-top-color:#28a745; }
-.card-activos { border-top-color:#F7A81B; }
-.icono { font-size:36px; margin-bottom:6px; }
-.card-proyecto { border-top:5px solid #28a745; border-radius:12px; transition:0.2s; }
-.card-proyecto:hover { transform:translateY(-2px); box-shadow:0 6px 15px rgba(0,0,0,0.15); }
-.progress { height:22px; border-radius:10px; }
-.zona-ingreso { border:2px dashed #28a745; background:#f0fff0; border-radius:10px; padding:12px; }
+<style>body{font-family:Segoe UI,sans-serif;text-transform:uppercase;font-size:11px;background:#f4f6f9;}
+.header-rotary{background:#17458F;color:white;padding:12px 20px;border-bottom:4px solid #F7A81B;}
+.card-header-rotary{background:#17458F;color:white;font-weight:700;font-size:12px;}
+.monto-pos{color:#198754;font-weight:700;} .monto-neg{color:#dc3545;font-weight:700;}
+.tarjeta-proyecto{cursor:pointer;transition:box-shadow .15s;}
+.tarjeta-proyecto:hover{box-shadow:0 4px 14px rgba(0,0,0,.18);}
+.barra-avance{height:18px;background:#e9ecef;border-radius:9px;overflow:hidden;}
+.barra-avance>div{height:100%;background:linear-gradient(90deg,#198754,#20c997);color:white;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:width .3s;}
 </style>
-</head>
-<body>
+</head><body>
 <div class="header-rotary d-flex justify-content-between align-items-center">
-<div>
-<h5 class="mb-0 fw-bold" style="font-size:15px;">ROTARY CLUB CREEL - INGRESOS POR PROYECTOS</h5>
-<small style="font-size:10px;">CENTRO DE COSTOS: PROYECTOS | CONTROL DE INGRESOS Y EVENTOS RECAUDATORIOS</small>
-</div>
-<div>
-<a href="/tesoreria/gastos" class="btn btn-warning btn-sm fw-bold">← GASTOS</a>
-<a href="/tesoreria" class="btn btn-light btn-sm fw-bold ms-1">MENÚ TESORERÍA</a>
-</div>
-</div>
+<div><h5 class="mb-0 fw-bold" style="font-size:14px;">ROTARY CLUB CREEL - INGRESOS POR PROYECTOS</h5>
+<small style="font-size:10px;">CENTRO DE COSTOS: PROYECTOS | CONTROL DE INGRESOS Y EVENTOS RECAUDATORIOS</small></div>
+<div><a href="/tesoreria/gastos" class="btn btn-warning btn-sm fw-bold">← GASTOS</a>
+<a href="/tesoreria" class="btn btn-light btn-sm fw-bold ms-1">MENÚ TESORERÍA</a></div></div>
 
 <div class="container-fluid p-3">
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for cat,msg in messages %}
+<div class="alert alert-{{ 'danger' if cat=='danger' else 'success' }} fw-bold py-2">{{ msg }}</div>{% endfor %}{% endif %}{% endwith %}
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-{% if messages %}
-{% for category, message in messages %}
-<div class="alert alert-{{ category }} alert-dismissible fade show py-2" style="font-size:11px;">
-{{ message }}
-<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-</div>
-{% endfor %}
-{% endif %}
-{% endwith %}
-
-<!-- 3 MENUS / ICONOS SUPERIORES -->
-<div class="row g-3 justify-content-center mb-4">
-
-<div class="col-md-4">
-<div class="card card-menu card-ingreso shadow-sm text-center p-3" data-bs-toggle="modal" data-bs-target="#modalNuevoIngreso">
-<div class="icono">💰</div>
-<h6 class="fw-bold mb-1" style="font-size:13px; color:#0d6efd;">INGRESO DE DINERO</h6>
-<small style="font-size:8px; color:#666; text-transform:none;">Registrar nuevo ingreso / recaudación en proyecto</small>
-<span class="badge bg-primary mt-1" style="font-size:8px;">CENTRO: PROYECTOS</span>
-</div>
+<!-- 3 TARJETAS SUPERIORES -->
+<div class="row mb-3">
+<div class="col-md-4"><div class="card shadow-sm h-100 text-center" style="cursor:pointer;border-top:4px solid #0d6efd;" data-bs-toggle="modal" data-bs-target="#modalIngreso">
+<div class="card-body"><div style="font-size:28px;">💰</div>
+<div class="fw-bold text-primary" style="font-size:13px;">INGRESO DE DINERO</div>
+<small class="text-muted">Registrar nuevo ingreso / recaudación en proyecto</small><br>
+<span class="badge bg-primary mt-1">CENTRO: PROYECTOS</span></div></div></div>
+<div class="col-md-4"><div class="card shadow-sm h-100 text-center" style="cursor:pointer;border-top:4px solid #198754;" data-bs-toggle="modal" data-bs-target="#modalNuevoProyecto">
+<div class="card-body"><div style="font-size:28px;">➕💡</div>
+<div class="fw-bold text-success" style="font-size:13px;">NUEVO PROYECTO</div>
+<small class="text-muted">Crear proyecto si no existe en la lista</small><br>
+<span class="badge bg-success mt-1">+ AGREGAR PROYECTO</span></div></div></div>
+<div class="col-md-4"><div class="card shadow-sm h-100 text-center" style="border-top:4px solid #ffc107;">
+<div class="card-body"><div style="font-size:28px;">📋</div>
+<div class="fw-bold text-warning" style="font-size:13px;">PROYECTOS ACTIVOS</div>
+<small class="text-muted">Ver todos los proyectos e ingresos</small><br>
+<span class="badge bg-warning text-dark mt-1">{{ proyectos|length }} ACTIVOS - CLIC PARA VER</span></div></div></div>
 </div>
 
-<div class="col-md-4">
-<div class="card card-menu card-nuevo-proy shadow-sm text-center p-3" data-bs-toggle="modal" data-bs-target="#modalNuevoProyecto">
-<div class="icono">➕💡</div>
-<h6 class="fw-bold mb-1" style="font-size:13px; color:#28a745;">NUEVO PROYECTO</h6>
-<small style="font-size:8px; color:#666; text-transform:none;">Crear proyecto si no existe en la lista</small>
-<span class="badge bg-success mt-1" style="font-size:8px;">+ AGREGAR PROYECTO</span>
-</div>
-</div>
-
-<div class="col-md-4">
-<div class="card card-menu card-activos shadow-sm text-center p-3" onclick="toggleProyectos()" style="cursor:pointer;">
-<div class="icono">📋</div>
-<h6 class="fw-bold mb-1" style="font-size:13px; color:#000;">PROYECTOS ACTIVOS</h6>
-<small style="font-size:8px; color:#666; text-transform:none;">Ver todos los proyectos e ingresos</small>
-<span class="badge bg-warning text-dark mt-1" style="font-size:8px;">{{ proyectos|length }} ACTIVOS - CLIC PARA VER</span>
-</div>
-</div>
-
-</div>
-
-<!-- SECCION PROYECTOS ACTIVOS - OCULTO AL INICIO, APARECE AL CLIC EN PROYECTOS ACTIVOS -->
-<div id="proyectosActivos" class="card shadow-sm mb-3" style="display:none;">
-<div class="card-header bg-dark text-white fw-bold d-flex justify-content-between" style="font-size:12px;">
+<!-- BARRA PROYECTOS ACTIVOS -->
+<div class="card shadow-sm mb-3"><div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
 <span>📋 PROYECTOS ACTIVOS - {{ proyectos|length }} PROYECTOS | CLIC EN VER PARA DETALLE EN MODAL</span>
-<span class="badge bg-light text-dark">{{ proyectos|length }} ACTIVOS</span>
-</div>
-<div class="card-body">
-<div class="row">
+<span class="badge bg-light text-dark">{{ proyectos|length }} ACTIVOS</span></div>
+<div class="card-body"><div class="row">
 {% for p in proyectos %}
-<div class="col-md-6 col-lg-4 mb-3">
-<div class="card card-proyecto shadow-sm h-100">
-<div class="card-body">
-<div class="d-flex justify-content-between align-items-start mb-2">
-<h6 class="fw-bold mb-0" style="font-size:13px; color:#17458F;">💰 {{ p.nombre }}</h6>
-<span class="badge {% if p.activo %}bg-success{% else %}bg-secondary{% endif %}" style="font-size:8px;">{% if p.activo %}ACTIVO{% else %}CERRADO{% endif %}</span>
-</div>
-{% if p.descripcion %}
-<p class="text-muted mb-2" style="font-size:10px; text-transform:none;">{{ p.descripcion }}</p>
-{% endif %}
-
-<div class="row text-center mb-2" style="font-size:10px;">
-<div class="col-4">
-<small class="text-muted d-block" style="font-size:8px;">META TOTAL</small>
-<strong>${{ "%.0f"|format(p.total_meta_calc) }}</strong>
-</div>
-<div class="col-4">
-<small class="text-muted d-block" style="font-size:8px;">RECAUDADO</small>
-<strong class="text-success">${{ "%.0f"|format(p.total_recaudado_calc) }}</strong>
-</div>
-<div class="col-4">
-<small class="text-muted d-block" style="font-size:8px;">BALANCE</small>
-<strong class="{% if p.balance_calc>=0 %}text-success{% else %}text-danger{% endif %}">${{ "%.0f"|format(p.balance_calc) }}</strong>
-</div>
-</div>
-
-<div class="mb-2">
-<div class="d-flex justify-content-between" style="font-size:9px;">
-<small>AVANCE META</small>
-<small class="fw-bold">{{ "%.1f"|format(p.porcentaje_calc) }}% {% if p.porcentaje_calc>=100 %}✅{% endif %}</small>
-</div>
-<div class="progress">
-<div class="progress-bar {% if p.porcentaje_calc>=100 %}bg-success{% elif p.porcentaje_calc>=75 %}bg-primary{% elif p.porcentaje_calc>=50 %}bg-warning text-dark{% else %}bg-danger{% endif %}" style="width: {{ p.porcentaje_calc if p.porcentaje_calc<=100 else 100 }}%">{{ "%.0f"|format(p.porcentaje_calc) }}%</div>
-</div>
-</div>
-
-<div class="row text-center mb-2" style="font-size:9px;">
-<div class="col-6">
-<span class="badge bg-primary" style="font-size:9px;">{{ p.eventos|length }} INGRESOS</span>
-</div>
-<div class="col-6">
-<span class="badge bg-danger" style="font-size:9px;">{{ p.gastos|length }} GASTOS</span>
-</div>
-</div>
-
-<div class="d-grid gap-1">
-<button class="btn btn-primary btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalDetalleProyecto{{ p.id }}"><i class="bi bi-eye"></i> VER INGRESOS Y GASTOS</button>
-<a href="/tesoreria/proyecto/{{ p.id }}" class="btn btn-outline-dark btn-sm" style="font-size:9px;">IR A PÁGINA DETALLE</a>
-</div>
-
-</div>
-<div class="card-footer py-1 text-muted d-flex justify-content-between" style="font-size:8px;">
-<span>CENTRO: PROYECTOS</span>
-<span>BALANCE: ${{ "%.0f"|format(p.balance_calc) }}</span>
-</div>
-</div>
-</div>
-
-<!-- MODAL DETALLE PROYECTO -->
-<div class="modal fade" id="modalDetalleProyecto{{ p.id }}" tabindex="-1">
-<div class="modal-dialog modal-lg">
-<div class="modal-content">
-<div class="modal-header" style="background:#17458F; color:white;">
-<h6 class="modal-title fw-bold" style="font-size:13px;">💰 {{ p.nombre }} - DETALLE COMPLETO</h6>
-<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-</div>
-<div class="modal-body" style="font-size:11px; text-transform:none;">
-
-<div class="row mb-3 text-center">
-<div class="col-4">
-<div class="card border-primary">
-<div class="card-body py-2">
-<small class="text-muted d-block" style="font-size:8px;">META TOTAL</small>
-<strong style="font-size:14px;">${{ "%.2f"|format(p.total_meta_calc) }}</strong>
-</div>
-</div>
-</div>
-<div class="col-4">
-<div class="card border-success">
-<div class="card-body py-2">
-<small class="text-muted d-block" style="font-size:8px;">RECAUDADO</small>
-<strong class="text-success" style="font-size:14px;">${{ "%.2f"|format(p.total_recaudado_calc) }}</strong>
-</div>
-</div>
-</div>
-<div class="col-4">
-<div class="card border-danger">
-<div class="card-body py-2">
-<small class="text-muted d-block" style="font-size:8px;">BALANCE</small>
-<strong class="{% if p.balance_calc>=0 %}text-success{% else %}text-danger{% endif %}" style="font-size:14px;">${{ "%.2f"|format(p.balance_calc) }}</strong>
-</div>
-</div>
-</div>
-</div>
-
-<div class="mb-3">
-<h6 class="fw-bold" style="font-size:11px;">📋 INGRESOS REGISTRADOS ({{ p.eventos|length }})</h6>
-{% if p.eventos %}
-<table class="table table-sm table-bordered" style="font-size:10px;">
-<thead class="table-light"><tr><th>FECHA</th><th>EVENTO</th><th>META</th><th>RECAUDADO</th><th>%</th></tr></thead>
-<tbody>
-{% for e in p.eventos %}
-<tr>
-<td>{{ e.fecha_evento.strftime('%d/%m/%Y') if e.fecha_evento else '-' }}</td>
-<td>{{ e.nombre }}</td>
-<td>${{ "%.0f"|format(e.monto_meta) }}</td>
-<td class="text-success fw-bold">${{ "%.0f"|format(e.monto_recaudado) }}</td>
-<td>{{ "%.0f"|format(e.porcentaje_meta) }}%</td>
-</tr>
-{% if e.detalle_recaudado %}
-<tr><td colspan="5" style="font-size:9px; background:#fffbe6;"><strong>DETALLE:</strong> {{ e.detalle_recaudado }}</td></tr>
-{% endif %}
-{% endfor %}
-</tbody>
-</table>
+<div class="col-md-4 mb-3"><div class="card shadow-sm h-100 tarjeta-proyecto" style="border-top:4px solid #198754;"
+     data-bs-toggle="modal" data-bs-target="#avanceModal{{ p.id }}">
+<div class="card-body p-2">
+<div class="d-flex justify-content-between align-items-start">
+<div class="fw-bold" style="font-size:12px;">🔥 {{ p.nombre }}</div>
+<span class="badge {{ 'bg-success' if p.activo else 'bg-secondary' }}">{{ 'ACTIVO' if p.activo else 'INACTIVO' }}</span></div>
+<small class="text-muted">{{ p.descripcion or '' }}</small><br>
+<small class="text-muted">{% if p.fecha_inicio %}📅 {{ p.fecha_inicio.strftime('%d/%m/%Y') }}{% endif %}{% if p.fecha_termino %} → {{ p.fecha_termino.strftime('%d/%m/%Y') }}{% endif %}</small>
+<div class="row text-center mt-2" style="font-size:10px;">
+<div class="col-4"><small class="text-muted">META TOTAL</small><br><b>${{ p.total_meta_calc|miles }}</b></div>
+<div class="col-4"><small class="text-muted">RECAUDADO</small><br><b class="monto-pos">${{ p.total_recaudado_calc|miles }}</b></div>
+<div class="col-4"><small class="text-muted">BALANCE</small><br><b class="{{ 'monto-neg' if p.balance_calc < 0 else 'monto-pos' }}">${{ p.balance_calc|miles }}</b></div></div>
+<div class="d-flex justify-content-between mt-2"><small>AVANCE META</small><small class="fw-bold">{{ '%.1f'|format(p.porcentaje_calc) }}%</small></div>
+<div class="barra-avance"><div style="width:{{ [p.porcentaje_calc, 100]|min }}%;">{{ '%.0f'|format(p.porcentaje_calc) }}%</div></div>
+<div class="d-flex gap-1 mt-2" onclick="event.stopPropagation()">
+<span class="badge bg-primary">{{ p.eventos|length }} INGRESOS</span>
+<span class="badge bg-danger">{{ p.gastos|length }} GASTOS</span></div>
+<div class="d-grid gap-1 mt-2" onclick="event.stopPropagation()">
+<button class="btn btn-primary btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#detalleModal{{ p.id }}">👁 VER INGRESOS Y GASTOS</button>
+<button class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#editarModal{{ p.id }}">✏️ EDITAR PROYECTO</button>
+<a href="/tesoreria/proyecto/{{ p.id }}" class="btn btn-outline-secondary btn-sm fw-bold">IR A PÁGINA DETALLE</a></div>
+</div><div class="card-footer py-1 d-flex justify-content-between"><small class="text-muted">CENTRO: PROYECTOS</small><small>BALANCE: ${{ p.balance_calc|miles }}</small></div>
+</div></div>
 {% else %}
-<div class="alert alert-info py-2" style="font-size:10px;">Sin ingresos registrados. Usa INGRESO DE DINERO para registrar.</div>
-{% endif %}
-</div>
-
-<div class="mb-2">
-<h6 class="fw-bold" style="font-size:11px;">💸 GASTOS ASOCIADOS ({{ p.gastos|length }}) - CENTRO: PROYECTOS</h6>
-{% if p.gastos %}
-<table class="table table-sm table-bordered" style="font-size:10px;">
-<thead class="table-light"><tr><th>FECHA</th><th>CONCEPTO</th><th>MONTO</th></tr></thead>
-<tbody>
-{% for g in p.gastos %}
-<tr><td>{{ g.fecha.strftime('%d/%m/%Y') if g.fecha else '-' }}</td><td>{{ g.concepto }}</td><td class="text-danger fw-bold">${{ "%.0f"|format(g.monto) }}</td></tr>
+<div class="col-12 text-center text-muted fw-bold py-3">SIN PROYECTOS. CREA UNO CON "NUEVO PROYECTO".</div>
 {% endfor %}
-</tbody>
-</table>
-{% else %}
-<div class="alert alert-warning py-2" style="font-size:10px;">Sin gastos. Los gastos de este proyecto se registran en MÓDULO GASTOS seleccionando CENTRO: PROYECTO y este proyecto.</div>
-{% endif %}
+</div></div></div>
 </div>
 
-<p class="text-muted" style="font-size:9px;">CREADO: {{ p.fecha_creacion.strftime('%d/%m/%Y') if p.fecha_creacion else '-' }} | DESCRIPCIÓN: {{ p.descripcion or 'Sin descripción' }}</p>
-
-</div>
-<div class="modal-footer py-2">
-<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
-<a href="/tesoreria/proyecto/{{ p.id }}" class="btn btn-primary btn-sm fw-bold">IR A GESTIÓN COMPLETA</a>
-<button class="btn btn-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoIngreso" data-bs-dismiss="modal">+ NUEVO INGRESO EN ESTE PROYECTO</button>
-</div>
-</div>
-</div>
-</div>
-
-{% else %}
-<div class="col-12 text-center py-4">
-<div class="alert alert-warning">
-<h6>💰 NO HAY PROYECTOS ACTIVOS</h6>
-<p style="font-size:11px; text-transform:none;">Crea tu primer proyecto con NUEVO PROYECTO. Ejemplo: PROYECTO BOMBERA, BECAS, BIBLIOTECA.</p>
-</div>
-</div>
-{% endfor %}
-</div>
-</div>
-</div>
-
-</div>
-
-<!-- MODAL NUEVO INGRESO - CON CENTRO DE COSTOS PROYECTOS -->
-<div class="modal fade" id="modalNuevoIngreso" tabindex="-1">
-<div class="modal-dialog modal-lg">
-<div class="modal-content">
-<form method="POST" action="/tesoreria/ingreso/nuevo">
-<div class="modal-header" style="background:#0d6efd; color:white;">
-<h6 class="modal-title fw-bold" style="font-size:13px;">💰 INGRESO DE DINERO - CENTRO: PROYECTOS</h6>
-<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-</div>
-<div class="modal-body" style="font-size:11px;">
-
-<div class="zona-ingreso mb-3">
-<h6 class="fw-bold" style="font-size:11px; color:#28a745;">CENTRO DE COSTOS: PROYECTOS</h6>
-<div class="row">
-<div class="col-8">
-<label class="fw-bold" style="font-size:10px;">PROYECTO / CENTRO DE COSTOS:</label>
-<select name="proyecto_id" id="selectProyectoIngreso" class="form-select form-select-sm fw-bold" required>
+<!-- ============ MODAL INGRESO DE DINERO (sin campo de meta: la meta vive en el proyecto) ============ -->
+<div class="modal fade" id="modalIngreso" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+<div class="modal-header" style="background:#0d6efd;color:white;"><h6 class="modal-title fw-bold">💰 INGRESO DE DINERO - CENTRO: PROYECTOS</h6>
+<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+<form action="/tesoreria/ingreso/nuevo" method="POST"><div class="modal-body">
+<div class="p-2 mb-3" style="border:2px dashed #198754;border-radius:8px;background:#f0fff4;">
+<label class="fw-bold">CENTRO DE COSTOS: PROYECTOS</label>
+<label class="fw-bold d-block mt-1">PROYECTO / CENTRO DE COSTOS:</label>
+<div class="d-flex gap-2">
+<select name="proyecto_id" id="selProyectoIngreso" class="form-select fw-bold" required onchange="actualizarAvanceIngreso()">
 <option value="">-- SELECCIONA PROYECTO --</option>
-{% for p in proyectos %}
-<option value="{{ p.id }}">{{ p.nombre }}</option>
-{% endfor %}
+{% for p in proyectos %}<option value="{{ p.id }}" data-meta="{{ p.total_meta_calc }}" data-recaudado="{{ p.total_recaudado_calc }}" data-nombre="{{ p.nombre }}">{{ p.nombre }}</option>{% endfor %}
 </select>
-</div>
-<div class="col-4 d-flex align-items-end">
-<button type="button" class="btn btn-success btn-sm w-100 fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoProyecto" onclick="var m=bootstrap.Modal.getInstance(document.getElementById('modalNuevoIngreso')); if(m) m.hide();"><i class="bi bi-plus"></i> AGREGAR PROYECTO</button>
-</div>
-</div>
-<small style="font-size:8px; color:#666; text-transform:none;">Si el proyecto no existe, haz clic en AGREGAR PROYECTO para crearlo.</small>
-</div>
+<button type="button" class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoProyecto">+ AGREGAR PROYECTO</button></div>
+<small class="text-muted">Si el proyecto no existe, haz clic en AGREGAR PROYECTO para crearlo.</small></div>
 
-<div class="row">
-<div class="col-8 mb-2">
-<label class="fw-bold" style="font-size:10px;">NOMBRE DEL INGRESO / EVENTO:</label>
-<input type="text" name="nombre" class="form-control form-control-sm fw-bold" required placeholder="EJ: CENA GALA BOMBERA, RIFA" style="text-transform:uppercase;">
-</div>
-<div class="col-4 mb-2">
-<label class="fw-bold" style="font-size:10px;">FECHA INGRESO:</label>
-<input type="date" name="fecha_evento" class="form-control form-control-sm" required value="{{ '' }}">
-</div>
-</div>
+<!-- BARRA DE AVANCE (en lugar del campo de meta) -->
+<div class="p-2 mb-3" style="border:1px solid #dee2e6;border-radius:8px;background:#f8f9fa;">
+<div class="d-flex justify-content-between"><span class="fw-bold">📊 AVANCE DEL PROYECTO</span><span class="fw-bold" id="avanceIngresoTxt">Selecciona un proyecto</span></div>
+<div class="barra-avance mt-1"><div id="avanceIngresoBarra" style="width:0%;">0%</div></div>
+<small class="text-muted" id="avanceIngresoDetalle">La meta se definió al crear el proyecto. Aquí solo se registra lo recaudado.</small></div>
 
-<div class="row">
-<div class="col-6 mb-2">
-<label class="fw-bold" style="font-size:10px;">MONTO META $:</label>
-<input type="number" step="0.01" name="monto_meta" class="form-control form-control-sm fw-bold" required placeholder="20000">
-</div>
-<div class="col-6 mb-2">
-<label class="fw-bold" style="font-size:10px;">MONTO RECAUDADO $:</label>
-<input type="number" step="0.01" name="monto_recaudado" class="form-control form-control-sm fw-bold text-success" required value="0">
-</div>
-</div>
+<div class="row"><div class="col-md-8"><label class="fw-bold">NOMBRE DEL INGRESO / EVENTO:</label>
+<input name="nombre" class="form-control fw-bold" placeholder="EJ: CENA GALA BOMBERA, RIFA" required></div>
+<div class="col-md-4"><label class="fw-bold">FECHA INGRESO:</label>
+<input type="date" name="fecha" class="form-control fw-bold" value="" required></div></div>
+<div class="row mt-2"><div class="col-md-12"><label class="fw-bold">MONTO RECAUDADO $:</label>
+<input type="number" step="0.01" min="0.01" name="monto_recaudado" class="form-control fw-bold" value="0" required></div></div>
+<div class="mt-2"><label class="fw-bold">DESCRIPCIÓN:</label>
+<input name="descripcion" class="form-control" placeholder="Descripción breve..."></div>
+<div class="mt-2"><label class="fw-bold">📊 DETALLE NUMÉRICO:</label>
+<textarea name="detalle_numerico" class="form-control" rows="4" placeholder="EJ:&#10;50 BOLETOS X $200 = $10,000&#10;DONACIÓN EMPRESA X = $5,000&#10;TOTAL = $15,000"></textarea></div>
+</div><div class="modal-footer">
+<button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Cancelar</button>
+<button type="submit" class="btn btn-primary fw-bold">💾 REGISTRAR INGRESO</button></div></form></div></div></div>
 
-<div class="mb-2">
-<label class="fw-bold" style="font-size:10px;">DESCRIPCIÓN:</label>
-<input type="text" name="descripcion" class="form-control form-control-sm" placeholder="Descripción breve...">
-</div>
+<!-- ============ MODAL NUEVO PROYECTO (aquí SÍ van meta y fechas) ============ -->
+<div class="modal fade" id="modalNuevoProyecto" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal-header" style="background:#198754;color:white;"><h6 class="modal-title fw-bold">➕ NUEVO PROYECTO</h6>
+<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+<form action="/tesoreria/proyecto/nuevo" method="POST"><div class="modal-body">
+<div class="alert alert-success py-2 fw-bold" style="font-size:11px;">AL CREAR EL PROYECTO SE CREA LA ENTRADA EN EL ERP CON SU META, FECHA DE INICIO Y FECHA DE TÉRMINO.</div>
+<label class="fw-bold">NOMBRE DEL PROYECTO:</label>
+<input name="nombre" class="form-control fw-bold" placeholder="EJ: PROYECTO BOMBERA" required>
+<label class="fw-bold mt-2">DESCRIPCIÓN:</label>
+<input name="descripcion" class="form-control" placeholder="Descripción breve...">
+<label class="fw-bold mt-2">💰 MONTO QUE SE ESPERA RECAUDAR $ (META DEL PROYECTO):</label>
+<input type="number" step="0.01" min="0" name="monto_meta" class="form-control fw-bold" value="0" required>
+<div class="row mt-2"><div class="col-md-6"><label class="fw-bold">📅 FECHA DE INICIO:</label>
+<input type="date" name="fecha_inicio" class="form-control fw-bold" required></div>
+<div class="col-md-6"><label class="fw-bold">📅 FECHA DE TÉRMINO:</label>
+<input type="date" name="fecha_termino" class="form-control fw-bold" required></div></div>
+</div><div class="modal-footer">
+<button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Cancelar</button>
+<button type="submit" class="btn btn-success fw-bold">✅ CREAR PROYECTO</button></div></form></div></div></div>
 
-<div class="mb-2">
-<label class="fw-bold" style="font-size:10px; color:#17458F;">📊 DETALLE NUMÉRICO:</label>
-<textarea name="detalle_recaudado" class="form-control form-control-sm" rows="4" style="font-family:monospace; font-size:10px;" placeholder="EJ:
-50 BOLETOS X $200 = $10,000
-DONACIÓN EMPRESA X = $5,000
-TOTAL = $15,000"></textarea>
-</div>
+{% for p in proyectos %}
+<!-- ============ MODAL EDITAR PROYECTO ============ -->
+<div class="modal fade" id="editarModal{{ p.id }}" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal-header bg-warning"><h6 class="modal-title fw-bold">✏️ EDITAR PROYECTO - {{ p.nombre }}</h6>
+<button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+<form action="/tesoreria/proyecto/{{ p.id }}/editar" method="POST"><div class="modal-body">
+<label class="fw-bold">NOMBRE DEL PROYECTO:</label>
+<input name="nombre" class="form-control fw-bold" value="{{ p.nombre }}" required>
+<label class="fw-bold mt-2">DESCRIPCIÓN:</label>
+<input name="descripcion" class="form-control" value="{{ p.descripcion or '' }}">
+<label class="fw-bold mt-2">💰 MONTO QUE SE ESPERA RECAUDAR $ (META):</label>
+<input type="number" step="0.01" min="0" name="monto_meta" class="form-control fw-bold" value="{{ p.monto_meta or 0 }}" required>
+<div class="row mt-2"><div class="col-md-6"><label class="fw-bold">📅 FECHA DE INICIO:</label>
+<input type="date" name="fecha_inicio" class="form-control fw-bold" value="{{ p.fecha_inicio.strftime('%Y-%m-%d') if p.fecha_inicio else '' }}"></div>
+<div class="col-md-6"><label class="fw-bold">📅 FECHA DE TÉRMINO:</label>
+<input type="date" name="fecha_termino" class="form-control fw-bold" value="{{ p.fecha_termino.strftime('%Y-%m-%d') if p.fecha_termino else '' }}"></div></div>
+</div><div class="modal-footer">
+<button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Cancelar</button>
+<button type="submit" class="btn btn-warning fw-bold">💾 GUARDAR CAMBIOS</button></div></form></div></div></div>
 
-</div>
-<div class="modal-footer py-2">
-<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-<button type="submit" class="btn btn-primary btn-sm fw-bold">💾 REGISTRAR INGRESO</button>
-</div>
-</form>
-</div>
-</div>
-</div>
+<!-- ============ MODAL AVANCE DEL PROYECTO (clic en la tarjeta) ============ -->
+<div class="modal fade" id="avanceModal{{ p.id }}" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+<div class="modal-header" style="background:#17458F;color:white;"><h6 class="modal-title fw-bold">📊 AVANCE DEL PROYECTO - {{ p.nombre }}</h6>
+<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+<div class="modal-body">
+<p class="mb-1"><b>DESCRIPCIÓN:</b> {{ p.descripcion or 'SIN DESCRIPCIÓN' }}</p>
+<p class="mb-2"><b>PERIODO:</b> {% if p.fecha_inicio %}{{ p.fecha_inicio.strftime('%d/%m/%Y') }}{% else %}SIN INICIO{% endif %} → {% if p.fecha_termino %}{{ p.fecha_termino.strftime('%d/%m/%Y') }}{% else %}SIN TÉRMINO{% endif %}</p>
+<div class="row text-center">
+<div class="col-3"><small class="text-muted">META</small><br><b>${{ p.total_meta_calc|miles }}</b></div>
+<div class="col-3"><small class="text-muted">RECAUDADO</small><br><b class="monto-pos">${{ p.total_recaudado_calc|miles }}</b></div>
+<div class="col-3"><small class="text-muted">GASTADO</small><br><b class="monto-neg">${{ p.total_gastado_calc|miles }}</b></div>
+<div class="col-3"><small class="text-muted">BALANCE</small><br><b class="{{ 'monto-neg' if p.balance_calc < 0 else 'monto-pos' }}">${{ p.balance_calc|miles }}</b></div></div>
+<div class="d-flex justify-content-between mt-3"><span class="fw-bold">AVANCE META</span><span class="fw-bold">{{ '%.1f'|format(p.porcentaje_calc) }}%</span></div>
+<div class="barra-avance" style="height:26px;"><div style="width:{{ [p.porcentaje_calc, 100]|min }}%;font-size:12px;">{{ '%.0f'|format(p.porcentaje_calc) }}%</div></div>
+<p class="mt-2 mb-1"><b>FALTA POR RECAUDAR:</b> ${{ (p.total_meta_calc - p.total_recaudado_calc)|miles }}</p>
+<p class="mb-0"><b>INGRESOS:</b> {{ p.eventos|length }} &nbsp;|&nbsp; <b>GASTOS:</b> {{ p.gastos|length }}</p>
+</div><div class="modal-footer">
+<button type="button" class="btn btn-warning fw-bold" data-bs-toggle="modal" data-bs-target="#editarModal{{ p.id }}">✏️ EDITAR</button>
+<button type="button" class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#detalleModal{{ p.id }}">👁 VER INGRESOS Y GASTOS</button>
+<button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Cerrar</button></div></div></div></div>
 
-<!-- MODAL NUEVO PROYECTO -->
-<div class="modal fade" id="modalNuevoProyecto" tabindex="-1">
-<div class="modal-dialog">
-<div class="modal-content">
-<form method="POST" action="/tesoreria/proyecto/nuevo">
-<div class="modal-header" style="background:#28a745; color:white;">
-<h6 class="modal-title fw-bold" style="font-size:13px;">➕ NUEVO PROYECTO - CENTRO: PROYECTOS</h6>
-<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-</div>
-<div class="modal-body" style="font-size:11px;">
-<div class="alert alert-info py-2" style="font-size:9px; text-transform:none;">
-Si el proyecto no existe al registrar ingreso, créalo aquí. Aparecerá en el dropdown de centro de costos.
-</div>
-<div class="mb-3">
-<label class="fw-bold" style="font-size:10px;">NOMBRE DEL PROYECTO:</label>
-<input type="text" name="nombre" class="form-control form-control-sm fw-bold" required placeholder="EJ: PROYECTO BOMBERA" style="text-transform:uppercase;">
-</div>
-<div class="mb-2">
-<label class="fw-bold" style="font-size:10px;">DESCRIPCIÓN:</label>
-<textarea name="descripcion" class="form-control form-control-sm" rows="2" placeholder="Descripción breve..."></textarea>
-</div>
-</div>
-<div class="modal-footer py-2">
-<button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-<button type="submit" class="btn btn-success btn-sm fw-bold">💾 CREAR PROYECTO</button>
-</div>
-</form>
-</div>
-</div>
-</div>
+<!-- ============ MODAL DETALLE INGRESOS Y GASTOS ============ -->
+<div class="modal fade" id="detalleModal{{ p.id }}" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+<div class="modal-header" style="background:#17458F;color:white;"><h6 class="modal-title fw-bold">👁 INGRESOS Y GASTOS - {{ p.nombre }}</h6>
+<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+<div class="modal-body">
+<h6 class="fw-bold text-success">INGRESOS ({{ p.eventos|length }}) - TOTAL ${{ p.total_recaudado_calc|miles }}</h6>
+<table class="table table-bordered table-sm"><thead class="table-light"><tr><th>EVENTO / INGRESO</th><th>FECHA</th><th class="text-end">MONTO</th></tr></thead><tbody>
+{% for e in p.eventos %}<tr><td>{{ e.nombre }}<br><small class="text-muted">{{ e.detalle_recaudado or '' }}</small></td>
+<td>{{ e.fecha_evento.strftime('%d/%m/%Y') if e.fecha_evento else '-' }}</td>
+<td class="text-end monto-pos">+ ${{ e.monto_recaudado|miles }}</td></tr>
+{% else %}<tr><td colspan="3" class="text-center">SIN INGRESOS</td></tr>{% endfor %}</tbody></table>
+<h6 class="fw-bold text-danger mt-3">GASTOS ({{ p.gastos|length }}) - TOTAL ${{ p.total_gastado_calc|miles }}</h6>
+<table class="table table-bordered table-sm"><thead class="table-light"><tr><th>CONCEPTO</th><th>FECHA</th><th class="text-end">MONTO</th></tr></thead><tbody>
+{% for g in p.gastos %}<tr><td>{{ g.concepto }}</td>
+<td>{{ g.fecha.strftime('%d/%m/%Y') if g.fecha else '-' }}</td>
+<td class="text-end monto-neg">- ${{ g.monto|miles }}</td></tr>
+{% else %}<tr><td colspan="3" class="text-center">SIN GASTOS</td></tr>{% endfor %}</tbody></table>
+</div><div class="modal-footer">
+<button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Cerrar</button></div></div></div></div>
+{% endfor %}
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-function toggleProyectos() {
-  var div = document.getElementById('proyectosActivos');
-  if (div.style.display === 'none' || div.style.display === '') {
-    div.style.display = 'block';
-    div.scrollIntoView({ behavior: 'smooth' });
-  } else {
-    div.style.display = 'none';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
+// Barra de avance en el modal de INGRESO: muestra el % contra la meta definida al CREAR el proyecto
+function fmt(n){return Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function actualizarAvanceIngreso(){
+  var sel=document.getElementById('selProyectoIngreso');if(!sel)return;
+  var opt=sel.options[sel.selectedIndex];if(!opt||!opt.value){
+    document.getElementById('avanceIngresoTxt').textContent='Selecciona un proyecto';
+    document.getElementById('avanceIngresoBarra').style.width='0%';
+    document.getElementById('avanceIngresoBarra').textContent='0%';
+    document.getElementById('avanceIngresoDetalle').textContent='La meta se definió al crear el proyecto. Aquí solo se registra lo recaudado.';
+    return;}
+  var meta=parseFloat(opt.dataset.meta||0), rec=parseFloat(opt.dataset.recaudado||0);
+  var pct=meta>0?Math.min(100,(rec/meta*100)):0;
+  document.getElementById('avanceIngresoTxt').textContent=opt.dataset.nombre+' - '+pct.toFixed(1)+'%';
+  var barra=document.getElementById('avanceIngresoBarra');
+  barra.style.width=pct+'%'; barra.textContent=Math.round(pct)+'%';
+  document.getElementById('avanceIngresoDetalle').textContent='Recaudado $'+fmt(rec)+' de $'+fmt(meta)+' de meta'+(meta>0?'':' (sin meta definida - edita el proyecto para ponerla)')+'.';
 }
-// Si viene con hash #proyectosActivos, mostrar automaticamente
-document.addEventListener('DOMContentLoaded', function(){
-  if (window.location.hash === '#proyectosActivos') {
-    document.getElementById('proyectosActivos').style.display = 'block';
-  }
-});
 </script>
-</body>
-</html>
+</body></html>
