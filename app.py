@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_RECAUDACION-TODOS-INGRESOS_V20"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_RECAUDACION-EDITAR_V21"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_RECAUDACION-TODOS-INGRESOS_V20"
+APP_VERSION = "2026-11-23_RECAUDACION-EDITAR_V21"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -2079,7 +2079,7 @@ def recaudacion_mensual():
         if tipo_filtro not in ('TODOS', 'CUOTAS'):
             continue
         nombre_socio = p.socio.nombre_completo if getattr(p, 'socio', None) else ''
-        movimientos.append({'fecha': p.fecha_pago, 'tipo': 'CUOTA SOCIAL', 'concepto': 'CUOTA SOCIAL', 'detalle': nombre_socio, 'monto': p.monto or 0})
+        movimientos.append({'id': p.id, 'origen': 'CUOTA', 'mes': mes_p, 'fecha': p.fecha_pago, 'tipo': 'CUOTA SOCIAL', 'concepto': 'CUOTA SOCIAL', 'detalle': nombre_socio, 'monto': p.monto or 0})
     for e in eventos:
         mes_e = mes_de_fecha(e.fecha_evento)
         if not mes_e:
@@ -2091,7 +2091,7 @@ def recaudacion_mensual():
         if tipo_filtro not in ('TODOS', 'PROYECTOS'):
             continue
         nombre_proy = e.proyecto.nombre if getattr(e, 'proyecto', None) else ''
-        movimientos.append({'fecha': e.fecha_evento, 'tipo': 'PROYECTO', 'concepto': (e.nombre or '').upper(), 'detalle': nombre_proy, 'monto': e.monto_recaudado or 0})
+        movimientos.append({'id': e.id, 'origen': 'EVENTO', 'mes': mes_e.upper(), 'fecha': e.fecha_evento, 'tipo': 'PROYECTO', 'concepto': (e.nombre or '').upper(), 'detalle': nombre_proy, 'monto': e.monto_recaudado or 0})
     for x in extras:
         mes_x = mes_clave(x.mes_anio)
         if mes_filtro != 'TODOS' and mes_x != mes_filtro.upper():
@@ -2106,7 +2106,7 @@ def recaudacion_mensual():
         if tipo_filtro in ('CUOTAS', 'PROYECTOS'):
             continue
         etiqueta = 'DONACION' if tipo_x == 'DONACION' else 'OTRO INGRESO'
-        movimientos.append({'fecha': x.fecha, 'tipo': etiqueta, 'concepto': (x.concepto or '').upper(), 'detalle': (x.origen or '-'), 'monto': x.monto or 0})
+        movimientos.append({'id': x.id, 'origen': 'EXTRA', 'mes': mes_x, 'tipo_original': tipo_x, 'referencia': (x.referencia or ''), 'fecha': x.fecha, 'tipo': etiqueta, 'concepto': (x.concepto or '').upper(), 'detalle': (x.origen or '-'), 'monto': x.monto or 0})
     movimientos.sort(key=lambda m: (m['fecha'] or date.min), reverse=True)
 
     return render_template('recaudacion_mensual.html',
@@ -2116,6 +2116,89 @@ def recaudacion_mensual():
                            total_socios=total_socios, cuota_mensual=cuota_mensual, esperado_por_mes=esperado_por_mes,
                            tot_cuotas=tot_cuotas, tot_proyectos=tot_proyectos, tot_donaciones=tot_donaciones,
                            tot_otros=tot_otros, tot_general=tot_general, tot_esperado=tot_esperado, porc_general=porc_general)
+
+
+
+@app.route('/tesoreria/recaudacion-mensual/editar-cuota/<int:cuota_id>', methods=['POST'])
+def editar_cuota_recaudacion(cuota_id):
+    if 'user_id' not in session or not puede_tesoreria():
+        flash('Solo ADMIN, PRESIDENTE o TESORERO pueden editar.', 'danger')
+        return redirect(url_for('recaudacion_mensual'))
+    pago = PagoCuota.query.get_or_404(cuota_id)
+    anio_f, mes_f, tipo_f = request.form.get('filtro_anio', 'TODOS'), request.form.get('filtro_mes', 'TODOS'), request.form.get('filtro_tipo', 'TODOS')
+    try:
+        monto = float(request.form.get('monto', 0))
+    except:
+        flash('Monto invalido.', 'danger')
+        return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
+    fecha_str = request.form.get('fecha')
+    try:
+        pago.fecha_pago = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else pago.fecha_pago
+    except:
+        pass
+    pago.mes_anio = request.form.get('mes_anio', pago.mes_anio).strip().upper()
+    pago.monto = monto
+    db.session.commit()
+    flash(f'Cuota actualizada: ${monto:,.2f}', 'success')
+    return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
+
+@app.route('/tesoreria/recaudacion-mensual/editar-evento/<int:evento_id>', methods=['POST'])
+def editar_evento_recaudacion(evento_id):
+    if 'user_id' not in session or not puede_tesoreria():
+        flash('Solo ADMIN, PRESIDENTE o TESORERO pueden editar.', 'danger')
+        return redirect(url_for('recaudacion_mensual'))
+    ev = EventoProyecto.query.get_or_404(evento_id)
+    anio_f, mes_f, tipo_f = request.form.get('filtro_anio', 'TODOS'), request.form.get('filtro_mes', 'TODOS'), request.form.get('filtro_tipo', 'TODOS')
+    try:
+        monto = float(request.form.get('monto', 0))
+    except:
+        flash('Monto invalido.', 'danger')
+        return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
+    fecha_str = request.form.get('fecha')
+    try:
+        ev.fecha_evento = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else ev.fecha_evento
+    except:
+        pass
+    ev.nombre = to_upper(request.form.get('nombre', ev.nombre))
+    ev.monto_recaudado = monto
+    db.session.commit()
+    flash(f'Evento actualizado: {ev.nombre} - ${monto:,.2f}', 'success')
+    return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
+
+@app.route('/tesoreria/recaudacion-mensual/editar-extra/<int:ingreso_id>', methods=['POST'])
+def editar_extra_recaudacion(ingreso_id):
+    if 'user_id' not in session or not puede_tesoreria():
+        flash('Solo ADMIN, PRESIDENTE o TESORERO pueden editar.', 'danger')
+        return redirect(url_for('recaudacion_mensual'))
+    ing = IngresoExtraordinario.query.get_or_404(ingreso_id)
+    anio_f, mes_f, tipo_f = request.form.get('filtro_anio', 'TODOS'), request.form.get('filtro_mes', 'TODOS'), request.form.get('filtro_tipo', 'TODOS')
+    try:
+        monto = float(request.form.get('monto', 0))
+    except:
+        flash('Monto invalido.', 'danger')
+        return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
+    fecha_str = request.form.get('fecha')
+    try:
+        ing.fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else ing.fecha
+    except:
+        pass
+    ing.mes_anio = request.form.get('mes_anio', ing.mes_anio).strip().upper()
+    ing.tipo = request.form.get('tipo', ing.tipo).strip().upper()
+    ing.concepto = to_upper(request.form.get('concepto', ing.concepto))
+    ing.monto = monto
+    ing.origen = to_upper(request.form.get('origen', ing.origen))
+    ing.referencia = to_upper(request.form.get('referencia', ing.referencia))
+    if 'comprobante' in request.files:
+        file = request.files['comprobante']
+        if file and file.filename:
+            if file.filename.lower().endswith(('.pdf', '.png', '.jpg', '.jpeg')):
+                contenido = file.read()
+                if len(contenido) <= 15 * 1024 * 1024:
+                    ing.comprobante_nombre = file.filename
+                    ing.comprobante_base64 = base64.b64encode(contenido).decode('utf-8')
+    db.session.commit()
+    flash(f'Ingreso actualizado: {ing.concepto} - ${monto:,.2f}', 'success')
+    return redirect(url_for('recaudacion_mensual', anio=anio_f, mes=mes_f, tipo=tipo_f))
 
 
 @app.route('/tesoreria/ingresos-extraordinarios')
