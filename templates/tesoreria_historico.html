@@ -8,28 +8,14 @@
 <body>
 <div class="header-rotary d-flex justify-content-between align-items-center flex-wrap gap-2">
 <div><h5 class="mb-0 fw-bold" style="font-size:15px;">📚 HISTORICO TESORERIA - CLUB ROTARIO CREEL</h5><small style="font-size:10px;">FUNDADO 23 NOVIEMBRE 2024 - INGRESOS Y EGRESOS CON DETALLE</small></div>
-<div class="d-flex gap-2"><a href="/tesoreria/cuotas-sociales" class="btn btn-outline-light btn-sm fw-bold">CUOTAS</a><a href="/tesoreria" class="btn btn-outline-light btn-sm fw-bold">TESORERIA</a></div></div>
+<div class="d-flex gap-2"><a href="/tesoreria/cuotas-sociales" class="btn btn-outline-light btn-sm fw-bold">CUOTAS</a><button type="button" class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoMovimiento">➕ NUEVO MOVIMIENTO</button><a href="/tesoreria" class="btn btn-outline-light btn-sm fw-bold">TESORERIA</a></div></div>
 <div class="container-fluid py-3">
 {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}<div class="alert alert-{{ category }} py-2" style="font-size:11px; text-transform:none;">{{ message }}</div>{% endfor %}{% endif %}{% endwith %}
 
-<div class="row g-2 mb-3">
-<div class="col-md-3"><div class="card p-2 text-center"><small>SALDO INICIAL CUOTAS (23 NOV 2024)</small><h5 class="fw-bold text-primary mb-0">${{ '%.2f'|format(si_cuotas) }}</h5></div></div>
-<div class="col-md-3"><div class="card p-2 text-center"><small>SALDO INICIAL PROYECTOS (23 NOV 2024)</small><h5 class="fw-bold text-success mb-0">${{ '%.2f'|format(si_proy) }}</h5></div></div>
-<div class="col-md-3"><div class="card p-2 text-center"><small>SALDO CUOTAS HOY</small><h5 class="fw-bold mb-0">${{ '%.2f'|format(saldo_cuotas) }}</h5><small style="text-transform:none; font-size:9px;">SI cuotas + cuotas - gastos admin</small></div></div>
-<div class="col-md-3"><div class="card p-2 text-center" style="border:2px solid #17458F;"><small>SALDO HISTORICO TOTAL</small><h5 class="fw-bold mb-0">${{ '%.2f'|format(saldo_historico) }}</h5><small style="text-transform:none; font-size:9px;">SI + cuotas + ingresos - gastos</small></div></div>
-</div>
 
-<div class="card mb-3"><div class="card-header fw-bold d-flex justify-content-between align-items-center" style="font-size:12px; background:#d4edda;"><span>✅ SALDOS INICIALES AL 23 NOV 2024 - YA CAPTURADOS: CUOTAS ${{ '%.2f'|format(si_cuotas) }} + PROYECTOS ${{ '%.2f'|format(si_proy) }}{% if config.nota_saldos_iniciales %} - {{ config.nota_saldos_iniciales }}{% endif %}</span><button type="button" class="btn btn-warning btn-sm fw-bold" onclick="document.getElementById('formSaldosIniciales').style.display = document.getElementById('formSaldosIniciales').style.display==='none' ? '' : 'none';">✏️ CAMBIAR</button></div>
-<div class="card-body" id="formSaldosIniciales" style="display:none;"><form method="POST" action="/tesoreria/historico/saldos-iniciales" class="row g-2">
-<div class="col-md-3"><label class="fw-bold">SALDO INICIAL CUOTAS</label><input name="saldo_inicial_cuotas" type="number" step="0.01" class="form-control" value="{{ si_cuotas }}" required></div>
-<div class="col-md-3"><label class="fw-bold">SALDO INICIAL PROYECTOS</label><input name="saldo_inicial_proyectos" type="number" step="0.01" class="form-control" value="{{ si_proy }}" required></div>
-<div class="col-md-3"><label class="fw-bold">NOTA / MOTIVO</label><input name="nota_saldos" class="form-control" placeholder="EJ: CAJA INICIAL SEGUN ACTA..." value="{{ config.nota_saldos_iniciales or '' }}"></div>
-<div class="col-md-3"><label class="fw-bold">TU CONTRASEÑA</label><input name="password" type="password" class="form-control" required></div>
-<div class="col-12"><button class="btn btn-warning fw-bold">💾 GUARDAR SALDOS INICIALES</button> <small style="text-transform:none;">Solo cambia esto si te equivocaste al capturarlo. Pide contraseña.</small></div>
-</form></div></div>
 
-<div class="card mb-3"><div class="card-header fw-bold" style="background:#17458F; color:#fff; font-size:12px;">➕ CARGAR MOVIMIENTO HISTORICO CON DETALLE</div>
-<div class="card-body"><form method="POST" action="/tesoreria/historico/nuevo" enctype="multipart/form-data" class="row g-2">
+<div class="modal fade" id="modalNuevoMovimiento" tabindex="-1"><div class="modal-dialog modal-xl"><div class="modal-content"><div class="modal-header" style="background:#17458F; color:#fff;"><h6 class="modal-title fw-bold">➕ CARGAR MOVIMIENTO HISTORICO CON DETALLE</h6><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+<div class="modal-body"><form method="POST" action="/tesoreria/historico/nuevo" enctype="multipart/form-data" class="row g-2">
 <div class="col-md-2"><label class="fw-bold">TIPO</label><select name="tipo_mov" class="form-select" id="tipoMov" onchange="actualizarCamposHistorico(); mostrarAvisoCuotas();"><option value="EGRESO">EGRESO (-)</option><option value="INGRESO">INGRESO (+)</option></select></div>
 <div class="col-md-2"><label class="fw-bold">FECHA REAL</label><input name="fecha" type="date" class="form-control" min="2024-11-23" required></div>
 <div class="col-md-4"><label class="fw-bold">CONCEPTO / DETALLE</label><input name="concepto" class="form-control" placeholder="EJ: RENTA SALON DIC 2024, DONACION EMPRESA X" required></div>
@@ -42,7 +28,7 @@
 <div class="col-md-6"><label class="fw-bold">NOTAS</label><input name="notas" class="form-control" placeholder="DETALLE EXTRA"></div>
 <div class="col-md-6" id="bloqueFoto"><label class="fw-bold">FOTO COMPROBANTE</label><input name="foto_comprobante" type="file" accept="image/*" class="form-control"></div>
 <input type="hidden" name="desde" value="{{ desde }}"><input type="hidden" name="hasta" value="{{ hasta }}">
-<div class="col-12"><button class="btn btn-success fw-bold">💾 GUARDAR MOVIMIENTO HISTORICO</button> <small style="text-transform:none;">Se guarda con su fecha real, no con la de hoy. Asi el saldo historico cuadra.</small></div>
+<div class="col-12"><button class="btn btn-success fw-bold">💾 GUARDAR MOVIMIENTO HISTORICO</button> <button type="button" class="btn btn-secondary fw-bold ms-2" data-bs-dismiss="modal">Cancelar</button> <small style="text-transform:none;">Se guarda con su fecha real, no con la de hoy. Asi el saldo historico cuadra.</small></div>
 <script>
 function actualizarCamposHistorico(){
   var esIngreso = document.getElementById('tipoMov').value === 'INGRESO';
@@ -65,7 +51,7 @@ document.addEventListener('DOMContentLoaded', mostrarAvisoCuotas);
 
 </script>
 
-</form></div></div>
+</form></div></div></div></div>
 
 <form method="GET" class="row g-2 mb-2"><div class="col-md-3"><label class="fw-bold">DESDE</label><input name="desde" type="date" class="form-control" min="2024-11-23" value="{{ desde }}"></div>
 <div class="col-md-3"><label class="fw-bold">HASTA</label><input name="hasta" type="date" class="form-control" value="{{ hasta }}"></div>
@@ -167,4 +153,20 @@ document.addEventListener('submit', function(e){
 });
 </script>
 
+
+<style>
+/* MAYUSCULAS AUTOMATICAS: todo cuadro de texto se ve y se guarda en mayusculas */
+input[type="text"], input:not([type]), textarea { text-transform: uppercase; }
+</style>
+<script>
+// MAYUSCULAS AUTOMATICAS: lo que se escribe en cualquier cuadro de texto se convierte a mayusculas al momento
+document.addEventListener('input', function(e){
+  var el = e.target;
+  if (el.matches && el.matches('input[type="text"], input:not([type]), textarea')) {
+    var s = el.selectionStart, en = el.selectionEnd;
+    el.value = el.value.toUpperCase();
+    try { el.setSelectionRange(s, en); } catch(_){}
+  }
+});
+</script>
 </body></html>
