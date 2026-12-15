@@ -135,12 +135,12 @@ body{background:white !important; font-size:10px;}
 </div>
 <div class="card-body p-2">
 <table class="table table-sm table-bordered mb-0 table-small text-center">
-<thead class="table-light"><tr><th>SOCIO</th><th>FECHA</th><th>MONTO</th><th>METODO</th></tr></thead>
+<thead class="table-light"><tr><th>SOCIO</th><th>FECHA</th><th>MONTO</th><th>METODO</th><th>MES CUBIERTO</th></tr></thead>
 <tbody>
 {% for p in pagos_cuotas %}
-<tr><td class="text-start" style="font-size:9px;">{{ p.socio.nombre_completo if p.socio else 'Socio '+p.socio_id|string }}</td><td>{{ p.fecha_pago.strftime('%d/%m') if p.fecha_pago else '-' }}</td><td class="monto-pos">${{ p.monto|miles }}</td><td style="font-size:8px;">{{ p.metodo_pago or '-' }}</td></tr>
+<tr><td class="text-start" style="font-size:9px;">{{ p.socio.nombre_completo if p.socio else 'Socio '+p.socio_id|string }}</td><td>{{ p.fecha_pago.strftime('%d/%m') if p.fecha_pago else '-' }}</td><td class="monto-pos">${{ p.monto|miles }}</td><td style="font-size:8px;">{{ p.metodo_pago or '-' }}</td><td style="font-size:8px;">{{ p.mes_anio }}</td></tr>
 {% else %}
-<tr><td colspan="4" class="text-muted py-2">Sin cuotas en {{ mes_actual }}</td></tr>
+<tr><td colspan="5" class="text-muted py-2">Sin cuotas en {{ mes_actual }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
