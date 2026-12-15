@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_INGRESOS-EDITAR_V17"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_GASTOS-EDITAR_V18"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_INGRESOS-EDITAR_V17"
+APP_VERSION = "2026-11-23_GASTOS-EDITAR_V18"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -1392,13 +1392,54 @@ def nuevo_gasto():
     flash(f'Gasto registrado: {gasto.concepto} - ${gasto.monto:,.2f} con comprobante', 'success')
     return redirect(url_for('tesoreria_gastos', mes=mes_anio))
 
+@app.route('/tesoreria/gastos/editar/<int:gasto_id>', methods=['POST'])
+def editar_gasto(gasto_id):
+    if 'user_id' not in session or not puede_tesoreria():
+        flash('Solo ADMIN, PRESIDENTE o TESORERO pueden editar gastos.', 'danger')
+        return redirect(url_for('tesoreria_gastos'))
+    gasto = Gasto.query.get_or_404(gasto_id)
+    filtro_actual = request.form.get('filtro_actual', '').strip().upper() or gasto.mes_anio
+    try:
+        monto = float(request.form.get('monto', 0))
+    except:
+        flash('Monto invalido.', 'danger')
+        return redirect(url_for('tesoreria_gastos', mes=filtro_actual))
+    fecha_str = request.form.get('fecha')
+    try:
+        fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else gasto.fecha
+    except:
+        fecha = gasto.fecha
+    centro = request.form.get('centro_costo', gasto.centro_costo)
+    proyecto_id = request.form.get('proyecto_id') if centro == 'PROYECTO' else None
+    gasto.fecha = fecha
+    gasto.mes_anio = f"{MESES_NOMBRES[fecha.month-1]} {fecha.year}"
+    gasto.concepto = to_upper(request.form.get('concepto', gasto.concepto))
+    gasto.monto = monto
+    gasto.centro_costo = centro
+    gasto.proyecto_id = int(proyecto_id) if proyecto_id else None
+    gasto.comprobante = request.form.get('comprobante', gasto.comprobante)
+    gasto.notas = to_upper(request.form.get('notas', gasto.notas))
+    # Foto nueva opcional: si sube una, reemplaza; si no, se queda la actual
+    foto_archivo = request.files.get('foto_comprobante')
+    if foto_archivo and foto_archivo.filename:
+        try:
+            contenido = foto_archivo.read()
+            if len(contenido) > 0 and len(contenido) < 8*1024*1024:
+                mime = foto_archivo.mimetype or 'image/jpeg'
+                gasto.foto_comprobante = f"data:{mime};base64," + base64.b64encode(contenido).decode('utf-8')
+        except Exception as e:
+            print(f"Error foto comprobante al editar: {e}")
+    db.session.commit()
+    flash(f'Gasto actualizado: {gasto.concepto} - ${monto:,.2f}', 'success')
+    return redirect(url_for('tesoreria_gastos', mes=filtro_actual))
+
 @app.route('/tesoreria/gastos/eliminar/<int:gasto_id>', methods=['POST'])
 def eliminar_gasto(gasto_id):
     if 'user_id' not in session or not puede_tesoreria():
         flash('Solo ADMIN, PRESIDENTE o TESORERO pueden borrar gastos.', 'danger')
         return redirect(url_for('tesoreria_gastos'))
     gasto = Gasto.query.get_or_404(gasto_id)
-    mes = gasto.mes_anio
+    mes = request.form.get('filtro_actual', '').strip().upper() or gasto.mes_anio
     db.session.delete(gasto)
     db.session.commit()
     flash('Gasto eliminado.', 'warning')
