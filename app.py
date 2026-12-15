@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_IMPRESION-LIMPIA-SEMESTRAL_V11"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_INGRESO-MES-CORRESPONDE_V13"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_IMPRESION-LIMPIA-SEMESTRAL_V11"
+APP_VERSION = "2026-11-23_INGRESO-MES-CORRESPONDE_V13"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -1448,6 +1448,92 @@ def nuevo_evento_proyecto(proyecto_id):
     db.session.commit()
     flash(f'Evento creado: {evento.nombre} - Meta ${evento.monto_meta:,.2f}', 'success')
     return redirect(url_for('ver_proyecto', proyecto_id=proyecto_id))
+
+
+@app.route('/tesoreria/ingreso/nuevo', methods=['POST'])
+def nuevo_ingreso_proyecto():
+    # FALTABA ESTA RUTA: el formulario "INGRESAR DINERO EN PROYECTO" de /tesoreria/proyectos
+    # mandaba aqui y daba 404. Ahora si existe.
+    # Acepta los campos con los nombres que use el formulario (evento_id / proyecto_id / monto / concepto / fecha).
+    if 'user_id' not in session or session.get('rol') not in ['ADMIN', 'TESORERO', 'PRESIDENTE']:
+        return redirect(url_for('login'))
+    form = request.form
+    # Monto: puede venir como monto, monto_recaudado, cantidad o monto_ingreso
+    monto_txt = (form.get('monto') or form.get('monto_recaudado') or form.get('cantidad') or form.get('monto_ingreso') or '0').replace(',', '').strip()
+    try:
+        monto = float(monto_txt)
+    except Exception:
+        monto = 0.0
+    if monto <= 0:
+        flash('El monto del ingreso debe ser mayor a $0.00', 'danger')
+        return redirect(url_for('tesoreria_proyectos'))
+    concepto = (form.get('concepto') or form.get('descripcion') or form.get('nombre') or form.get('detalle') or '').strip()
+    fecha_txt = (form.get('fecha') or form.get('fecha_evento') or form.get('fecha_ingreso') or '').strip()
+    try:
+        fecha_ing = datetime.strptime(fecha_txt, '%Y-%m-%d').date() if fecha_txt else date.today()
+    except Exception:
+        fecha_ing = date.today()
+    evento_id = (form.get('evento_id') or form.get('evento') or form.get('id_evento') or '').strip()
+    proyecto_id = (form.get('proyecto_id') or form.get('proyecto') or form.get('id_proyecto') or '').strip()
+    # CASO 1: ingreso a un EVENTO que ya existe.
+    # EL DINERO CUENTA EN EL MES QUE CORRESPONDE (el mes de la FECHA del ingreso),
+    # porque el estado de cuenta suma los proyectos por fecha_evento.
+    # - Si la fecha del ingreso es del MISMO mes que el evento -> se suma a ese evento.
+    # - Si es de OTRO mes (ej. dinero de MAYO en un evento de DIC) -> se crea un APORTE
+    #   con la fecha del ingreso, para que caiga en MAYO y no en el mes del evento.
+    if evento_id:
+        try:
+            evento = EventoProyecto.query.get_or_404(int(evento_id))
+        except Exception:
+            flash('Evento no encontrado.', 'danger')
+            return redirect(url_for('tesoreria_proyectos'))
+        linea = f"{fecha_ing.strftime('%d/%m/%Y')} +${monto:,.2f}" + (f" - {concepto}" if concepto else "")
+        mismo_mes = (evento.fecha_evento is None) or (evento.fecha_evento.year == fecha_ing.year and evento.fecha_evento.month == fecha_ing.month)
+        if mismo_mes:
+            evento.monto_recaudado = (evento.monto_recaudado or 0) + monto
+            evento.detalle_recaudado = ((evento.detalle_recaudado + ' | ') if evento.detalle_recaudado else '') + linea
+            db.session.commit()
+            flash(f"Ingreso registrado en {evento.nombre}: +${monto:,.2f} (total recaudado ${evento.monto_recaudado:,.2f})", 'success')
+            return redirect(url_for('tesoreria_proyectos'))
+        # Mes distinto: aporte separado con la fecha del dinero, para que cuente en ese mes
+        mes_txt = MESES_NOMBRES[fecha_ing.month - 1] if 'MESES_NOMBRES' in dir() else fecha_ing.strftime('%b').upper()
+        aporte = EventoProyecto(
+            proyecto_id=evento.proyecto_id,
+            nombre=f"{evento.nombre} - APORTE {mes_txt} {fecha_ing.year}",
+            descripcion=concepto,
+            monto_meta=0,
+            monto_recaudado=monto,
+            fecha_evento=fecha_ing,
+            detalle_recaudado=linea
+        )
+        db.session.add(aporte)
+        db.session.commit()
+        flash(f"Ingreso de {mes_txt} {fecha_ing.year} registrado en {evento.nombre} como aporte: +${monto:,.2f} (cuenta en {mes_txt} {fecha_ing.year}, no en el mes del evento)", 'success')
+        return redirect(url_for('tesoreria_proyectos'))
+    # CASO 2: ingreso a un PROYECTO sin evento -> se crea un evento/aporte con ese dinero
+    if proyecto_id:
+        try:
+            proyecto = Proyecto.query.get_or_404(int(proyecto_id))
+        except Exception:
+            flash('Proyecto no encontrado.', 'danger')
+            return redirect(url_for('tesoreria_proyectos'))
+        nombre_ev = (concepto.upper() if concepto else f"APORTE {fecha_ing.strftime('%d/%m/%Y')}")
+        evento = EventoProyecto(
+            proyecto_id=proyecto.id,
+            nombre=nombre_ev,
+            descripcion=concepto,
+            monto_meta=monto,
+            monto_recaudado=monto,
+            fecha_evento=fecha_ing,
+            detalle_recaudado=f"{fecha_ing.strftime('%d/%m/%Y')} +${monto:,.2f}" + (f" - {concepto}" if concepto else "")
+        )
+        db.session.add(evento)
+        db.session.commit()
+        flash(f"Ingreso registrado en {proyecto.nombre}: +${monto:,.2f}", 'success')
+        return redirect(url_for('tesoreria_proyectos'))
+    # CASO 3: no vino ni evento ni proyecto -> no se puede registrar
+    flash('No se pudo registrar el ingreso: falta el proyecto o el evento.', 'danger')
+    return redirect(url_for('tesoreria_proyectos'))
 
 @app.route('/tesoreria/evento/<int:evento_id>/actualizar', methods=['POST'])
 def actualizar_evento(evento_id):
