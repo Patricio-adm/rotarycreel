@@ -11,6 +11,15 @@
 .tarjeta-proyecto:hover{box-shadow:0 4px 14px rgba(0,0,0,.18);}
 .barra-avance{height:18px;background:#e9ecef;border-radius:9px;overflow:hidden;}
 .barra-avance>div{height:100%;background:linear-gradient(90deg,#198754,#20c997);color:white;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:width .3s;}
+/* MODAL INGRESO COMPACTO: más angosto, letra chica, menos aire */
+.modal-ingreso{max-width:560px;}
+.modal-ingreso .modal-header{padding:8px 14px;}
+.modal-ingreso .modal-header h6{font-size:12px;}
+.modal-ingreso .modal-body{font-size:10px;padding:10px 14px;}
+.modal-ingreso .modal-footer{padding:8px 14px;}
+.modal-ingreso label{font-size:10px;margin-bottom:2px;}
+.modal-ingreso .form-control,.modal-ingreso .form-select{font-size:11px;padding:4px 8px;}
+.modal-ingreso small{font-size:9px;}
 </style>
 </head><body>
 <div class="header-rotary d-flex justify-content-between align-items-center">
@@ -78,20 +87,17 @@
 </div>
 
 <!-- ============ MODAL INGRESO DE DINERO (sin campo de meta: la meta vive en el proyecto) ============ -->
-<div class="modal fade" id="modalIngreso" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+<div class="modal fade" id="modalIngreso" tabindex="-1"><div class="modal-dialog modal-ingreso"><div class="modal-content">
 <div class="modal-header" style="background:#0d6efd;color:white;"><h6 class="modal-title fw-bold">💰 INGRESO DE DINERO - CENTRO: PROYECTOS</h6>
 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
 <form action="/tesoreria/ingreso/nuevo" method="POST"><div class="modal-body">
 <div class="p-2 mb-3" style="border:2px dashed #198754;border-radius:8px;background:#f0fff4;">
 <label class="fw-bold">CENTRO DE COSTOS: PROYECTOS</label>
 <label class="fw-bold d-block mt-1">PROYECTO / CENTRO DE COSTOS:</label>
-<div class="d-flex gap-2">
 <select name="proyecto_id" id="selProyectoIngreso" class="form-select fw-bold" required onchange="actualizarAvanceIngreso()">
 <option value="">-- SELECCIONA PROYECTO --</option>
 {% for p in proyectos %}<option value="{{ p.id }}" data-meta="{{ p.total_meta_calc }}" data-recaudado="{{ p.total_recaudado_calc }}" data-nombre="{{ p.nombre }}">{{ p.nombre }}</option>{% endfor %}
-</select>
-<button type="button" class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoProyecto">+ AGREGAR PROYECTO</button></div>
-<small class="text-muted">Si el proyecto no existe, haz clic en AGREGAR PROYECTO para crearlo.</small></div>
+</select></div>
 
 <!-- BARRA DE AVANCE (en lugar del campo de meta) -->
 <div class="p-2 mb-3" style="border:1px solid #dee2e6;border-radius:8px;background:#f8f9fa;">
@@ -108,7 +114,7 @@
 <div class="mt-2"><label class="fw-bold">DESCRIPCIÓN:</label>
 <input name="descripcion" class="form-control" placeholder="Descripción breve..."></div>
 <div class="mt-2"><label class="fw-bold">📊 DETALLE NUMÉRICO:</label>
-<textarea name="detalle_numerico" class="form-control" rows="4" placeholder="EJ:&#10;50 BOLETOS X $200 = $10,000&#10;DONACIÓN EMPRESA X = $5,000&#10;TOTAL = $15,000"></textarea></div>
+<textarea name="detalle_numerico" class="form-control" rows="2" placeholder="EJ:&#10;50 BOLETOS X $200 = $10,000&#10;DONACIÓN EMPRESA X = $5,000&#10;TOTAL = $15,000"></textarea></div>
 </div><div class="modal-footer">
 <button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Cancelar</button>
 <button type="submit" class="btn btn-primary fw-bold">💾 REGISTRAR INGRESO</button></div></form></div></div></div>
