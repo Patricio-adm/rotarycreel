@@ -13,6 +13,7 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 .btn-camara { background:#28a745; color:white; font-weight:900; font-size:12px; padding:10px; }
 .btn-galeria { background:#17458F; color:white; font-weight:900; font-size:12px; padding:10px; }
 .zona-foto { border:2px dashed #F7A81B; background:#fffbe6; border-radius:10px; padding:15px; text-align:center; }
+.th-orden { cursor:pointer; } .th-orden:hover { background:#e3f2fd !important; } .flecha-orden { font-size:8px; color:#17458F; }
 </style>
 </head>
 <body>
@@ -28,12 +29,13 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 </div>
 
 <div class="container-fluid p-3">
+{% set etiqueta_mes = 'TODOS LOS MESES' if mes_actual=='TODOS' else mes_actual %}
 <div class="card shadow-sm mb-3">
 <div class="card-body py-2 d-flex justify-content-between align-items-center">
 <div class="d-flex align-items-center">
 <label class="fw-bold me-2">MES:</label>
-<form method="GET" class="d-flex"><select name="mes" class="form-select form-select-sm" style="font-size:11px; min-width:140px;" onchange="this.form.submit()">{% for m in meses_lista %}<option value="{{ m }}" {% if m==mes_actual %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></form>
-<span class="ms-3 badge bg-dark">{{ gastos|length }} GASTOS EN {{ mes_actual }}</span>
+<form method="GET" class="d-flex"><select name="mes" class="form-select form-select-sm" style="font-size:11px; min-width:160px;" onchange="this.form.submit()"><option value="TODOS" {% if mes_actual=='TODOS' %}selected{% endif %}>TODOS LOS MESES</option>{% for m in meses_lista %}<option value="{{ m }}" {% if m==mes_actual %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></form>
+<span class="ms-3 badge bg-dark">{{ gastos|length }} GASTOS EN {{ etiqueta_mes }}</span>
 </div>
 <div>
 <button class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoGasto"><i class="bi bi-plus-circle"></i> + NUEVO GASTO CON FOTO</button>
@@ -42,20 +44,20 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 </div>
 
 <div class="card shadow-sm">
-<div class="card-header card-header-rotary">GASTOS {{ mes_actual }} - TOTAL ADMIN ${{ "%.2f"|format(total_admin) }} | PROYECTO ${{ "%.2f"|format(total_proyecto) }}</div>
+<div class="card-header card-header-rotary">GASTOS {{ etiqueta_mes }} - TOTAL ADMIN ${{ "%.2f"|format(total_admin) }} | PROYECTO ${{ "%.2f"|format(total_proyecto) }}</div>
 <div class="card-body p-0">
 <div class="table-responsive">
 <table class="table table-bordered table-hover table-sm mb-0 text-center align-middle" style="font-size:11px;">
-<thead class="table-light"><tr><th>FECHA</th><th>CONCEPTO</th><th>CENTRO</th><th>PROYECTO</th><th>MONTO</th><th>No. COMP</th><th>FOTO</th><th>ACCION</th></tr></thead>
+<thead class="table-light"><tr><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarGastos(0)">FECHA<span class="flecha-orden" id="flecha-0"> ▼</span></th><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarGastos(1)">CONCEPTO<span class="flecha-orden" id="flecha-1"></span></th><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarGastos(2)">CENTRO<span class="flecha-orden" id="flecha-2"></span></th><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarGastos(3)">PROYECTO<span class="flecha-orden" id="flecha-3"></span></th><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarGastos(4)">MONTO<span class="flecha-orden" id="flecha-4"></span></th><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarGastos(5)">No. COMP<span class="flecha-orden" id="flecha-5"></span></th><th>FOTO</th><th>ACCION</th></tr></thead>
 <tbody>
 {% for g in gastos %}
 <tr>
-<td>{{ g.fecha.strftime('%d/%m/%Y') if g.fecha else '-' }}</td>
-<td class="text-start fw-bold">{{ g.concepto }}</td>
-<td>{% if g.centro_costo=='ADMINISTRATIVO' %}<span class="badge bg-danger" style="font-size:8px;">ADMIN</span>{% else %}<span class="badge bg-primary" style="font-size:8px;">PROY</span>{% endif %}</td>
-<td>{% if g.proyecto_rel %}<strong style="font-size:9px;">{{ g.proyecto_rel.nombre }}</strong>{% else %}-{% endif %}</td>
-<td class="text-danger fw-bold">${{ "%.2f"|format(g.monto) }}</td>
-<td style="font-size:9px;">{{ g.comprobante or '-' }}</td>
+<td data-sort="{{ g.fecha.strftime('%Y-%m-%d') if g.fecha else '' }}">{{ g.fecha.strftime('%d/%m/%Y') if g.fecha else '-' }}</td>
+<td class="text-start fw-bold" data-sort="{{ g.concepto }}">{{ g.concepto }}</td>
+<td data-sort="{{ g.centro_costo }}">{% if g.centro_costo=='ADMINISTRATIVO' %}<span class="badge bg-danger" style="font-size:8px;">ADMIN</span>{% else %}<span class="badge bg-primary" style="font-size:8px;">PROY</span>{% endif %}</td>
+<td data-sort="{{ g.proyecto_rel.nombre if g.proyecto_rel else '' }}">{% if g.proyecto_rel %}<strong style="font-size:9px;">{{ g.proyecto_rel.nombre }}</strong>{% else %}-{% endif %}</td>
+<td class="text-danger fw-bold" data-sort="{{ g.monto }}">${{ "%.2f"|format(g.monto) }}</td>
+<td style="font-size:9px;" data-sort="{{ g.comprobante or '' }}">{{ g.comprobante or '-' }}</td>
 <td>
 {% if g.foto_comprobante %}
 <button class="btn p-0" data-bs-toggle="modal" data-bs-target="#foto{{ g.id }}"><img src="{{ g.foto_comprobante }}" style="width:45px; height:45px; object-fit:cover; border-radius:4px; border:2px solid #F7A81B;"></button>
@@ -79,6 +81,7 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 </div>
 </div>
 </div>
+<div class="text-muted mt-2" style="font-size:9px;">HAZ CLIC EN FECHA, CONCEPTO, CENTRO, PROYECTO, MONTO O No. COMP PARA ORDENAR LA LISTA. EL FILTRO DE MES SIGUE FUNCIONANDO IGUAL.</div>
 </div>
 
 <!-- MODAL NUEVO GASTO CON FOTO VISIBLE -->
@@ -285,6 +288,34 @@ function mostrarPreviewEditar(event){
 function quitarFotoEditar(){
   document.getElementById('editFotoInput').value = '';
   document.getElementById('editPreviewContainer').style.display = 'none';
+}
+</script>
+
+<script>
+// ORDENAR GASTOS: clic en el encabezado ordena esa columna; otro clic invierte el orden
+var dirGastos = {0:'desc'};
+function ordenarGastos(col){
+  var tbody = document.querySelector('.table tbody');
+  var filas = Array.from(tbody.querySelectorAll('tr'));
+  if(!filas.length) return;
+  dirGastos[col] = (dirGastos[col] === 'asc') ? 'desc' : 'asc';
+  var dir = dirGastos[col];
+  var esNumero = (col === 4); // MONTO
+  filas.sort(function(a, b){
+    var va = (a.children[col] && a.children[col].getAttribute('data-sort')) || '';
+    var vb = (b.children[col] && b.children[col].getAttribute('data-sort')) || '';
+    var cmp;
+    if(esNumero){
+      cmp = (parseFloat(va) || 0) - (parseFloat(vb) || 0);
+    } else {
+      cmp = va.localeCompare(vb, 'es', {sensitivity:'base'});
+    }
+    return dir === 'asc' ? cmp : -cmp;
+  });
+  filas.forEach(function(f){ tbody.appendChild(f); });
+  document.querySelectorAll('.flecha-orden').forEach(function(s){ s.textContent = ''; });
+  var flecha = document.getElementById('flecha-' + col);
+  if(flecha) flecha.textContent = (dir === 'asc') ? ' ▲' : ' ▼';
 }
 </script>
 </body>
