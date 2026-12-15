@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_CUOTAS-ANIO-ROTARIO_V15"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_INGRESOS-EDITAR_V17"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_CUOTAS-ANIO-ROTARIO_V15"
+APP_VERSION = "2026-11-23_INGRESOS-EDITAR_V17"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -1334,7 +1334,7 @@ def tesoreria_gastos():
         return redirect(url_for('login'))
     if session.get('rol') not in ROLES_TESORERIA:
         return redirect(url_for('tesoreria_mis_estados'))
-    mes_filtro = request.args.get('mes', get_mes_anio_actual())
+    mes_filtro = request.args.get('mes', 'TODOS')
     gastos_mes = Gasto.query.filter_by(mes_anio=mes_filtro).order_by(Gasto.fecha.desc()).all()
     total_admin = sum([g.monto for g in gastos_mes if g.centro_costo == 'ADMINISTRATIVO'])
     total_proyecto = sum([g.monto for g in gastos_mes if g.centro_costo == 'PROYECTO'])
@@ -2059,7 +2059,10 @@ def ingresos_extraordinarios():
             _m = 1; _y += 1
     meses_lista = list(reversed(meses_lista))
     
-    ingresos = IngresoExtraordinario.query.filter_by(mes_anio=mes_filtro).order_by(IngresoExtraordinario.fecha.desc()).all()
+    if mes_filtro == 'TODOS':
+        ingresos = IngresoExtraordinario.query.order_by(IngresoExtraordinario.fecha.desc()).all()
+    else:
+        ingresos = IngresoExtraordinario.query.filter_by(mes_anio=mes_filtro).order_by(IngresoExtraordinario.fecha.desc()).all()
     total_mes = sum([i.monto for i in ingresos]) if ingresos else 0
     
     # Totales historicos
@@ -2087,6 +2090,7 @@ def nuevo_ingreso_extraordinario():
         flash('No autorizado.', 'danger')
         return redirect(url_for('menu_principal'))
     mes_anio = request.form.get('mes_anio', get_mes_anio_actual()).strip().upper()
+    filtro_actual = request.form.get('filtro_actual', '').strip().upper() or mes_anio
     concepto = to_upper(request.form.get('concepto'))
     tipo = request.form.get('tipo', 'DONACION').strip().upper()
     origen = to_upper(request.form.get('origen'))
@@ -2096,7 +2100,7 @@ def nuevo_ingreso_extraordinario():
         monto = float(request.form.get('monto', 0))
     except:
         flash('Monto invalido.', 'danger')
-        return redirect(url_for('ingresos_extraordinarios', mes=mes_anio))
+        return redirect(url_for('ingresos_extraordinarios', mes=filtro_actual))
     
     fecha_str = request.form.get('fecha')
     try:
@@ -2132,7 +2136,44 @@ def nuevo_ingreso_extraordinario():
     db.session.add(ingreso)
     db.session.commit()
     flash(f'Ingreso extraordinario {concepto} - ${monto:.2f} registrado.', 'success')
-    return redirect(url_for('ingresos_extraordinarios', mes=mes_anio))
+    return redirect(url_for('ingresos_extraordinarios', mes=filtro_actual))
+
+@app.route('/tesoreria/ingresos-extraordinarios/editar/<int:ingreso_id>', methods=['POST'])
+def editar_ingreso_extraordinario(ingreso_id):
+    if 'user_id' not in session or not puede_tesoreria():
+        flash('Solo ADMIN, PRESIDENTE o TESORERO puede editar.', 'danger')
+        return redirect(url_for('ingresos_extraordinarios'))
+    ing = IngresoExtraordinario.query.get_or_404(ingreso_id)
+    filtro_actual = request.form.get('filtro_actual', '').strip().upper() or ing.mes_anio
+    try:
+        monto = float(request.form.get('monto', 0))
+    except:
+        flash('Monto invalido.', 'danger')
+        return redirect(url_for('ingresos_extraordinarios', mes=filtro_actual))
+    fecha_str = request.form.get('fecha')
+    try:
+        fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date() if fecha_str else ing.fecha
+    except:
+        fecha = ing.fecha
+    ing.mes_anio = request.form.get('mes_anio', ing.mes_anio).strip().upper()
+    ing.fecha = fecha
+    ing.tipo = request.form.get('tipo', ing.tipo).strip().upper()
+    ing.concepto = to_upper(request.form.get('concepto', ing.concepto))
+    ing.monto = monto
+    ing.origen = to_upper(request.form.get('origen', ing.origen))
+    ing.referencia = to_upper(request.form.get('referencia', ing.referencia))
+    # Comprobante nuevo opcional: si sube uno, reemplaza; si no, se queda el actual
+    if 'comprobante' in request.files:
+        file = request.files['comprobante']
+        if file and file.filename:
+            if file.filename.lower().endswith(('.pdf', '.png', '.jpg', '.jpeg')):
+                contenido = file.read()
+                if len(contenido) <= 15 * 1024 * 1024:
+                    ing.comprobante_nombre = file.filename
+                    ing.comprobante_base64 = base64.b64encode(contenido).decode('utf-8')
+    db.session.commit()
+    flash(f'Ingreso {ing.concepto} - ${monto:.2f} actualizado.', 'success')
+    return redirect(url_for('ingresos_extraordinarios', mes=filtro_actual))
 
 @app.route('/tesoreria/ingresos-extraordinarios/eliminar/<int:ingreso_id>', methods=['POST'])
 def eliminar_ingreso_extraordinario(ingreso_id):
@@ -2140,7 +2181,7 @@ def eliminar_ingreso_extraordinario(ingreso_id):
         flash('Solo ADMIN, PRESIDENTE o TESORERO puede eliminar.', 'danger')
         return redirect(url_for('ingresos_extraordinarios'))
     ingreso = IngresoExtraordinario.query.get_or_404(ingreso_id)
-    mes = ingreso.mes_anio
+    mes = request.form.get('filtro_actual', '').strip().upper() or ingreso.mes_anio
     db.session.delete(ingreso)
     db.session.commit()
     flash(f'Ingreso {ingreso.concepto} eliminado.', 'warning')
