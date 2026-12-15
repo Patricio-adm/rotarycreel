@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_INGRESO-MES-CORRESPONDE_V13"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_PROYECTO-META-FECHAS-EDITAR_V14"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_INGRESO-MES-CORRESPONDE_V13"
+APP_VERSION = "2026-11-23_PROYECTO-META-FECHAS-EDITAR_V14"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -146,6 +146,9 @@ class Proyecto(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(150), nullable=False)  # PROYECTO BOMBERA
     descripcion = db.Column(db.Text, nullable=True)
+    monto_meta = db.Column(db.Float, default=0.0)  # LO QUE SE ESPERA RECAUDAR - se define al CREAR el proyecto
+    fecha_inicio = db.Column(db.Date, nullable=True)
+    fecha_termino = db.Column(db.Date, nullable=True)
     fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
     activo = db.Column(db.Boolean, default=True)
     eventos = db.relationship('EventoProyecto', backref='proyecto', cascade='all, delete-orphan', lazy=True)
@@ -261,6 +264,11 @@ with app.app_context():
         db.session.execute(db.text("ALTER TABLE ingresos_extraordinarios ADD COLUMN IF NOT EXISTS tipo VARCHAR(50) DEFAULT 'DONACION';"))
         db.session.execute(db.text("ALTER TABLE ingresos_extraordinarios ADD COLUMN IF NOT EXISTS origen VARCHAR(200);"))
         db.session.execute(db.text("ALTER TABLE ingresos_extraordinarios ADD COLUMN IF NOT EXISTS referencia VARCHAR(300);"))
+        # MIGRACION PROYECTOS - meta y fechas se definen al crear el proyecto
+        db.session.execute(db.text("ALTER TABLE proyectos ADD COLUMN IF NOT EXISTS monto_meta DOUBLE PRECISION DEFAULT 0;"))
+        db.session.execute(db.text("ALTER TABLE proyectos ADD COLUMN IF NOT EXISTS fecha_inicio DATE;"))
+        db.session.execute(db.text("ALTER TABLE proyectos ADD COLUMN IF NOT EXISTS fecha_termino DATE;"))
+        db.session.execute(db.text("UPDATE proyectos SET monto_meta = COALESCE(monto_meta, 0);"))
         db.session.execute(db.text("ALTER TABLE ingresos_extraordinarios ADD COLUMN IF NOT EXISTS comprobante_nombre VARCHAR(300);"))
         db.session.execute(db.text("ALTER TABLE ingresos_extraordinarios ADD COLUMN IF NOT EXISTS comprobante_base64 TEXT;"))
         db.session.execute(db.text("ALTER TABLE ingresos_extraordinarios ADD COLUMN IF NOT EXISTS registrado_por VARCHAR(100);"))
@@ -1400,7 +1408,7 @@ def tesoreria_proyectos():
         p.total_recaudado_calc = total_rec
         p.total_gastado_calc = total_gas
         p.balance_calc = total_rec - total_gas
-        total_meta = sum([e.monto_meta for e in p.eventos]) if p.eventos else 0
+        total_meta = (p.monto_meta or 0) or (sum([e.monto_meta for e in p.eventos]) if p.eventos else 0)
         p.total_meta_calc = total_meta
         p.porcentaje_calc = (total_rec / total_meta * 100) if total_meta > 0 else 0
     return render_template('tesoreria_proyectos.html', proyectos=proyectos)
@@ -1410,10 +1418,49 @@ def nuevo_proyecto():
     if 'user_id' not in session or session.get('rol') not in ['ADMIN', 'TESORERO', 'PRESIDENTE']:
         return redirect(url_for('login'))
     nombre = request.form.get('nombre').upper()
-    proyecto = Proyecto(nombre=nombre, descripcion=request.form.get('descripcion'))
+    try:
+        monto_meta = float((request.form.get('monto_meta') or '0').replace(',', '').strip())
+    except Exception:
+        monto_meta = 0.0
+    def _f(v):
+        try:
+            return datetime.strptime(v, '%Y-%m-%d').date() if v else None
+        except Exception:
+            return None
+    proyecto = Proyecto(nombre=nombre, descripcion=request.form.get('descripcion'),
+                        monto_meta=monto_meta,
+                        fecha_inicio=_f(request.form.get('fecha_inicio')),
+                        fecha_termino=_f(request.form.get('fecha_termino')))
     db.session.add(proyecto)
     db.session.commit()
     flash(f'Proyecto creado: {nombre}', 'success')
+    return redirect(url_for('tesoreria_proyectos'))
+
+
+@app.route('/tesoreria/proyecto/<int:proyecto_id>/editar', methods=['POST'])
+def editar_proyecto(proyecto_id):
+    if 'user_id' not in session or session.get('rol') not in ['ADMIN', 'TESORERO', 'PRESIDENTE']:
+        return redirect(url_for('login'))
+    proyecto = Proyecto.query.get_or_404(proyecto_id)
+    form = request.form
+    if form.get('nombre'):
+        proyecto.nombre = form.get('nombre').upper()
+    proyecto.descripcion = form.get('descripcion')
+    try:
+        proyecto.monto_meta = float((form.get('monto_meta') or '0').replace(',', '').strip())
+    except Exception:
+        pass
+    def _f(v):
+        try:
+            return datetime.strptime(v, '%Y-%m-%d').date() if v else None
+        except Exception:
+            return None
+    if form.get('fecha_inicio') is not None:
+        proyecto.fecha_inicio = _f(form.get('fecha_inicio'))
+    if form.get('fecha_termino') is not None:
+        proyecto.fecha_termino = _f(form.get('fecha_termino'))
+    db.session.commit()
+    flash(f'Proyecto actualizado: {proyecto.nombre}', 'success')
     return redirect(url_for('tesoreria_proyectos'))
 
 @app.route('/tesoreria/proyecto/<int:proyecto_id>')
@@ -1426,7 +1473,7 @@ def ver_proyecto(proyecto_id):
     eventos = EventoProyecto.query.filter_by(proyecto_id=proyecto_id).order_by(EventoProyecto.fecha_evento.desc()).all()
     gastos = Gasto.query.filter_by(proyecto_id=proyecto_id).order_by(Gasto.fecha.desc()).all()
     total_recaudado = sum([e.monto_recaudado for e in eventos])
-    total_meta = sum([e.monto_meta for e in eventos])
+    total_meta = (proyecto.monto_meta or 0) or sum([e.monto_meta for e in eventos])
     total_gastos = sum([g.monto for g in gastos])
     return render_template('tesoreria_proyecto_detalle.html', proyecto=proyecto, eventos=eventos, gastos=gastos, total_recaudado=total_recaudado, total_meta=total_meta, total_gastos=total_gastos, balance=total_recaudado-total_gastos)
 
@@ -1439,7 +1486,7 @@ def nuevo_evento_proyecto(proyecto_id):
         proyecto_id=proyecto_id,
         nombre=request.form.get('nombre').upper(),
         descripcion=request.form.get('descripcion'),
-        monto_meta=float(request.form.get('monto_meta')),
+        monto_meta=float(request.form.get('monto_meta') or 0),
         monto_recaudado=float(request.form.get('monto_recaudado') or 0),
         fecha_evento=datetime.strptime(request.form.get('fecha_evento'), '%Y-%m-%d').date() if request.form.get('fecha_evento') else None,
         detalle_recaudado=request.form.get('detalle_recaudado')
@@ -1468,6 +1515,7 @@ def nuevo_ingreso_proyecto():
         flash('El monto del ingreso debe ser mayor a $0.00', 'danger')
         return redirect(url_for('tesoreria_proyectos'))
     concepto = (form.get('concepto') or form.get('descripcion') or form.get('nombre') or form.get('detalle') or '').strip()
+    detalle_num = (form.get('detalle_numerico') or form.get('detalle_recaudado') or '').strip()
     fecha_txt = (form.get('fecha') or form.get('fecha_evento') or form.get('fecha_ingreso') or '').strip()
     try:
         fecha_ing = datetime.strptime(fecha_txt, '%Y-%m-%d').date() if fecha_txt else date.today()
@@ -1487,7 +1535,7 @@ def nuevo_ingreso_proyecto():
         except Exception:
             flash('Evento no encontrado.', 'danger')
             return redirect(url_for('tesoreria_proyectos'))
-        linea = f"{fecha_ing.strftime('%d/%m/%Y')} +${monto:,.2f}" + (f" - {concepto}" if concepto else "")
+        linea = f"{fecha_ing.strftime('%d/%m/%Y')} +${monto:,.2f}" + (f" - {concepto}" if concepto else "") + (f" | {detalle_num}" if detalle_num else "")
         mismo_mes = (evento.fecha_evento is None) or (evento.fecha_evento.year == fecha_ing.year and evento.fecha_evento.month == fecha_ing.month)
         if mismo_mes:
             evento.monto_recaudado = (evento.monto_recaudado or 0) + monto
@@ -1522,10 +1570,10 @@ def nuevo_ingreso_proyecto():
             proyecto_id=proyecto.id,
             nombre=nombre_ev,
             descripcion=concepto,
-            monto_meta=monto,
+            monto_meta=0,
             monto_recaudado=monto,
             fecha_evento=fecha_ing,
-            detalle_recaudado=f"{fecha_ing.strftime('%d/%m/%Y')} +${monto:,.2f}" + (f" - {concepto}" if concepto else "")
+            detalle_recaudado=f"{fecha_ing.strftime('%d/%m/%Y')} +${monto:,.2f}" + (f" - {concepto}" if concepto else "") + (f" | {detalle_num}" if detalle_num else "")
         )
         db.session.add(evento)
         db.session.commit()
