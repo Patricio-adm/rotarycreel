@@ -1685,10 +1685,29 @@ def _anotar_etiquetas_ingresos(ingresos):
     return ingresos
 
 
+# REGLA CUOTAS DESDE ENE 2027: la cuota se APLICA al mes que cubre (mes_anio, adeudo del socio),
+# pero el DINERO se CONTABILIZA en el mes que se PAGA (fecha_pago).
+# Ej: debo JUN y JUL, pago en ENE 2027 -> JUN y JUL quedan PAGADOS, el dinero entra en ENE 2027.
+# Pagos con fecha_pago anterior a 2027-01-01 siguen la regla vieja (se contabilizan en mes_anio)
+# para no reescribir el historial ya auditado.
+FECHA_NUEVA_REGLA_CUOTAS = date(2027, 1, 1)
+
+def _mes_contable_cuota(pago):
+    """Mes en que se contabiliza el dinero de una cuota social."""
+    fp = getattr(pago, 'fecha_pago', None)
+    if fp and fp >= FECHA_NUEVA_REGLA_CUOTAS:
+        return f"{MESES_NOMBRES[fp.month - 1]} {fp.year}"
+    return (getattr(pago, 'mes_anio', '') or '').strip().upper()
+
+def _pagos_cuotas_del_mes(mes_str):
+    """Pagos de cuotas sociales cuyo DINERO se contabiliza en mes_str."""
+    m_txt = (mes_str or '').strip().upper()
+    return [p for p in PagoCuota.query.all() if _mes_contable_cuota(p) == m_txt]
+
 def _totales_mes(mes_str):
     """Totales de UN mes (cuotas, proyectos, otros ingresos, gastos) + listas detalle. Sin saldo inicial."""
     m_txt = (mes_str or "").strip().upper()
-    pagos = PagoCuota.query.filter(func.upper(func.trim(PagoCuota.mes_anio)) == m_txt).all()
+    pagos = _pagos_cuotas_del_mes(m_txt)
     ings = IngresoExtraordinario.query.filter(func.upper(func.trim(IngresoExtraordinario.mes_anio)) == m_txt).order_by(IngresoExtraordinario.fecha.desc()).all()
     cuotas_hist = [i for i in ings if (i.tipo or '').strip().upper() == 'CUOTAS SOCIALES']
     total_cuotas_hist = sum([(i.monto or 0) for i in cuotas_hist]) if cuotas_hist else 0
@@ -1789,7 +1808,7 @@ def estado_cuenta_mensual():
     mi_socio = get_mi_socio()
 
     # CUOTAS MES
-    pagos_cuotas = PagoCuota.query.filter(func.upper(func.trim(PagoCuota.mes_anio)) == mes_filtro.strip().upper()).all()
+    pagos_cuotas = _pagos_cuotas_del_mes(mes_filtro)
     # FIX ORDEN: primero se calculan las CUOTAS SOCIALES historicas del mes, DESPUES se suman a total_cuotas_mes
     # (antes se usaba la variable antes de definirla y la pagina tronaba con NameError)
     ingresos_extra_mes = IngresoExtraordinario.query.filter_by(mes_anio=mes_filtro).order_by(IngresoExtraordinario.fecha.desc()).all()
@@ -1893,7 +1912,7 @@ def estado_cuenta_pdf_mensual():
     config = ConfiguracionTesoreria.query.first()
     saldo_fundacion = float(config.saldo_inicial or 0.0) if config else 0.0
     saldo_inicial, etiqueta_saldo_inicial, mes_anterior = _saldo_inicial_mes(mes_filtro, saldo_fundacion)
-    pagos_cuotas = PagoCuota.query.filter(func.upper(func.trim(PagoCuota.mes_anio)) == mes_filtro.strip().upper()).all()
+    pagos_cuotas = _pagos_cuotas_del_mes(mes_filtro)
     ingresos_extra_mes = IngresoExtraordinario.query.filter_by(mes_anio=mes_filtro).order_by(IngresoExtraordinario.fecha.desc()).all()
     ingresos_cuotas_sociales_mes = [i for i in ingresos_extra_mes if (i.tipo or '').strip().upper() == 'CUOTAS SOCIALES']
     total_cuotas_sociales_hist_mes = sum([i.monto for i in ingresos_cuotas_sociales_mes]) if ingresos_cuotas_sociales_mes else 0
@@ -2057,7 +2076,7 @@ def recaudacion_mensual():
             continue
         if mes_filtro != 'TODOS' and mes != mes_filtro:
             continue
-        cuotas = sum([p.monto or 0 for p in pagos if mes_clave(p.mes_anio) == mes.upper()])
+        cuotas = sum([p.monto or 0 for p in pagos if _mes_contable_cuota(p) == mes.upper()])
         proyectos = sum([e.monto_recaudado or 0 for e in eventos if mes_de_fecha(e.fecha_evento) == mes])
         donaciones = sum([x.monto or 0 for x in extras if mes_clave(x.mes_anio) == mes.upper() and (x.tipo or '').strip().upper() == 'DONACION'])
         otros = sum([x.monto or 0 for x in extras if mes_clave(x.mes_anio) == mes.upper() and (x.tipo or '').strip().upper() != 'DONACION'])
@@ -2076,7 +2095,7 @@ def recaudacion_mensual():
     # DETALLE UNIFICADO: todos los movimientos segun filtros (AÑO y MES afectan a todo, TIPO solo al detalle)
     movimientos = []
     for p in pagos:
-        mes_p = mes_clave(p.mes_anio)
+        mes_p = _mes_contable_cuota(p)
         if mes_filtro != 'TODOS' and mes_p != mes_filtro.upper():
             continue
         if anio_filtro != 'TODOS' and not mes_p.endswith(anio_filtro):
@@ -2084,7 +2103,11 @@ def recaudacion_mensual():
         if tipo_filtro not in ('TODOS', 'CUOTAS'):
             continue
         nombre_socio = p.socio.nombre_completo if getattr(p, 'socio', None) else ''
-        movimientos.append({'id': p.id, 'origen': 'CUOTA', 'mes': mes_p, 'fecha': p.fecha_pago, 'tipo': 'CUOTA SOCIAL', 'concepto': 'CUOTA SOCIAL', 'detalle': nombre_socio, 'monto': p.monto or 0})
+        detalle_socio = nombre_socio
+        cubre = (p.mes_anio or '').strip().upper()
+        if cubre and cubre != mes_p:
+            detalle_socio = (detalle_socio + ' | CUBRE ' + cubre).strip(' |')
+        movimientos.append({'id': p.id, 'origen': 'CUOTA', 'mes': mes_p, 'fecha': p.fecha_pago, 'tipo': 'CUOTA SOCIAL', 'concepto': 'CUOTA SOCIAL', 'detalle': detalle_socio, 'monto': p.monto or 0})
     for e in eventos:
         mes_e = mes_de_fecha(e.fecha_evento)
         if not mes_e:
