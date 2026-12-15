@@ -5,11 +5,11 @@
 <title>Recaudación Mensual - Rotary Club Creel</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <style>
-body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:11px;background:#f4f6f9;}
+body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:13px;background:#f4f6f9;}
 .header-rotary{background:#17458F;color:white;padding:10px 20px;border-bottom:4px solid #F7A81B;}
 .tabla-rec{border:2px solid #000;border-collapse:collapse;}
-.tabla-rec th{font-size:8px;background:#17458F;color:white;text-align:center;border:1px solid #000;padding:5px 3px;}
-.tabla-rec td{font-size:8px;text-align:center;padding:4px 3px;border:1px solid #000;vertical-align:middle;}
+.tabla-rec th{font-size:11px;background:#17458F;color:white;text-align:center;border:1px solid #000;padding:5px 3px;}
+.tabla-rec td{font-size:11px;text-align:center;padding:4px 3px;border:1px solid #000;vertical-align:middle;}
 .tabla-rec td.num{text-align:right;font-weight:700;}
 .tabla-rec tr.total td{background:#e3f2fd;font-weight:900;}
 .mes-link{color:#17458F;font-weight:900;text-decoration:underline;cursor:pointer;}
@@ -18,7 +18,7 @@ body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:11px;b
 </head>
 <body>
 <div class="header-rotary d-flex justify-content-between align-items-center no-print">
-<div><h6 class="mb-0 fw-bold" style="font-size:14px;">💰 RECAUDACIÓN MENSUAL - ROTARY CLUB CREEL</h6><small style="font-size:9px;">TODOS LOS INGRESOS: CUOTAS SOCIALES, PROYECTOS, DONACIONES Y OTROS INGRESOS</small></div>
+<div><h6 class="mb-0 fw-bold" style="font-size:16px;">💰 RECAUDACIÓN MENSUAL - ROTARY CLUB CREEL</h6><small style="font-size:10px;">TODOS LOS INGRESOS: CUOTAS SOCIALES, PROYECTOS, DONACIONES Y OTROS INGRESOS</small></div>
 <div class="d-flex gap-2"><a href="/tesoreria" class="btn btn-outline-light btn-sm fw-bold">← CUOTAS SOCIALES</a><a href="/menu" class="btn btn-warning btn-sm fw-bold">MENÚ</a></div>
 </div>
 <div class="container-fluid py-3">
@@ -44,14 +44,14 @@ body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:11px;b
 <div class="col-md-2"><div class="card text-center" style="border:2px solid #28a745;"><div class="card-body py-2"><small>PROYECTOS</small><br><strong style="font-size:16px;color:#28a745;">${{ "{:,.2f}".format(tot_proyectos) }}</strong><br><small>EVENTOS DE PROYECTOS</small></div></div></div>
 <div class="col-md-2"><div class="card text-center" style="border:2px solid #17a2b8;"><div class="card-body py-2"><small>DONACIONES</small><br><strong style="font-size:16px;color:#17a2b8;">${{ "{:,.2f}".format(tot_donaciones) }}</strong><br><small>INGRESOS TIPO DONACIÓN</small></div></div></div>
 <div class="col-md-2"><div class="card text-center" style="border:2px solid #ffc107;"><div class="card-body py-2"><small>OTROS INGRESOS</small><br><strong style="font-size:16px;">${{ "{:,.2f}".format(tot_otros) }}</strong><br><small>PATROCINIO, VENTA, RIFA, ETC.</small></div></div></div>
-<div class="col-md-4"><div class="card text-center" style="border:2px solid #F7A81B;"><div class="card-body py-2"><small>TOTAL GENERAL - {{ etiqueta_periodo }}</small><br><strong style="font-size:18px;">${{ "{:,.2f}".format(tot_general) }}</strong><br><small>CUOTAS ${{ "{:,.2f}".format(tot_cuotas) }} DE ${{ "{:,.2f}".format(tot_esperado) }} ESPERADO = {{ "%.1f"|format(porc_general) }}% CUMPLIMIENTO CUOTAS</small></div></div></div>
+<div class="col-md-4"><div class="card text-center" style="border:2px solid #F7A81B;"><div class="card-body py-2"><small>TOTAL GENERAL - {{ etiqueta_periodo }}</small><br><strong style="font-size:18px;">${{ "{:,.2f}".format(tot_general) }}</strong><br><small>{{ resumen|length }} MESES EN EL PERIODO</small></div></div></div>
 </div>
 
 <!-- RESUMEN MENSUAL -->
 <div class="card mb-3" style="border:2px solid #17458F;">
 <div class="card-header d-flex justify-content-between" style="background:#17458F;color:white;"><span>📅 INGRESOS MENSUALES - {{ etiqueta_periodo }} | TOTAL: ${{ "{:,.2f}".format(tot_general) }}</span><span class="badge bg-warning text-dark">{{ resumen|length }} MESES</span></div>
 <div class="card-body p-0">
-<div class="table-responsive"><table class="table tabla-rec bg-white mb-0"><thead><tr><th>MES</th><th>CUOTAS SOCIALES</th><th>PROYECTOS</th><th>DONACIONES</th><th>OTROS INGRESOS</th><th>TOTAL DEL MES</th><th>ESPERADO CUOTAS</th><th>% CUOTAS</th></tr></thead><tbody>{% for r in resumen %}<tr><td><a class="mes-link" href="/tesoreria/recaudacion-mensual?anio={{ anio_actual }}&mes={{ r.mes }}&tipo={{ tipo_actual }}">{{ r.mes }}</a></td><td class="num" style="color:#17458F;">${{ "{:,.2f}".format(r.cuotas) }}</td><td class="num" style="color:#28a745;">${{ "{:,.2f}".format(r.proyectos) }}</td><td class="num" style="color:#17a2b8;">${{ "{:,.2f}".format(r.donaciones) }}</td><td class="num">${{ "{:,.2f}".format(r.otros) }}</td><td class="num" style="color:#000;">${{ "{:,.2f}".format(r.total) }}</td><td class="num">${{ "{:,.2f}".format(r.esperado) }}</td><td><span class="badge {% if r.porc_cuotas>=100 %}bg-success{% elif r.porc_cuotas>=80 %}bg-warning text-dark{% else %}bg-danger{% endif %}">{{ "%.1f"|format(r.porc_cuotas) }}%</span></td></tr>{% else %}<tr><td colspan="8" class="text-center">NO HAY INGRESOS EN EL PERIODO SELECCIONADO</td></tr>{% endfor %}{% if resumen %}<tr class="total"><td>TOTAL</td><td class="num">${{ "{:,.2f}".format(tot_cuotas) }}</td><td class="num">${{ "{:,.2f}".format(tot_proyectos) }}</td><td class="num">${{ "{:,.2f}".format(tot_donaciones) }}</td><td class="num">${{ "{:,.2f}".format(tot_otros) }}</td><td class="num">${{ "{:,.2f}".format(tot_general) }}</td><td class="num">${{ "{:,.2f}".format(tot_esperado) }}</td><td>{{ "%.1f"|format(porc_general) }}%</td></tr>{% endif %}</tbody></table></div>
+<div class="table-responsive"><table class="table tabla-rec bg-white mb-0"><thead><tr><th>MES</th><th>CUOTAS SOCIALES</th><th>PROYECTOS</th><th>DONACIONES</th><th>OTROS INGRESOS</th><th>TOTAL DEL MES</th></tr></thead><tbody>{% for r in resumen %}<tr><td><a class="mes-link" href="/tesoreria/recaudacion-mensual?anio={{ anio_actual }}&mes={{ r.mes }}&tipo={{ tipo_actual }}">{{ r.mes }}</a></td><td class="num" style="color:#17458F;">${{ "{:,.2f}".format(r.cuotas) }}</td><td class="num" style="color:#28a745;">${{ "{:,.2f}".format(r.proyectos) }}</td><td class="num" style="color:#17a2b8;">${{ "{:,.2f}".format(r.donaciones) }}</td><td class="num">${{ "{:,.2f}".format(r.otros) }}</td><td class="num" style="color:#000;">${{ "{:,.2f}".format(r.total) }}</td></tr>{% else %}<tr><td colspan="6" class="text-center">NO HAY INGRESOS EN EL PERIODO SELECCIONADO</td></tr>{% endfor %}{% if resumen %}<tr class="total"><td>TOTAL</td><td class="num">${{ "{:,.2f}".format(tot_cuotas) }}</td><td class="num">${{ "{:,.2f}".format(tot_proyectos) }}</td><td class="num">${{ "{:,.2f}".format(tot_donaciones) }}</td><td class="num">${{ "{:,.2f}".format(tot_otros) }}</td><td class="num">${{ "{:,.2f}".format(tot_general) }}</td></tr>{% endif %}</tbody></table></div>
 </div>
 </div>
 
@@ -59,7 +59,7 @@ body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:11px;b
 <div class="card mb-3" style="border:2px solid #17a2b8;">
 <div class="card-header d-flex justify-content-between" style="background:#17a2b8;color:white;"><span>🧾 DETALLE DE INGRESOS - {{ etiqueta_periodo }} | {{ etiqueta_tipo }}</span><span class="badge bg-light text-dark">{{ movimientos|length }} MOVIMIENTOS</span></div>
 <div class="card-body p-0">
-<div class="table-responsive"><table class="table tabla-rec bg-white mb-0"><thead><tr><th>FECHA</th><th>TIPO</th><th>CONCEPTO</th><th>DETALLE</th><th>MONTO</th></tr></thead><tbody>{% for mv in movimientos %}<tr><td>{{ mv.fecha.strftime('%d/%m/%Y') if mv.fecha else '' }}</td><td><span class="badge {% if mv.tipo=='CUOTA SOCIAL' %}bg-primary{% elif mv.tipo=='PROYECTO' %}bg-success{% elif mv.tipo=='DONACION' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}" style="font-size:7px;">{{ mv.tipo }}</span></td><td style="text-align:left;">{{ mv.concepto }}</td><td style="text-align:left;">{{ mv.detalle or '-' }}</td><td class="num" style="color:#17a2b8;">${{ "{:,.2f}".format(mv.monto) }}</td></tr>{% else %}<tr><td colspan="5" class="text-center">NO HAY MOVIMIENTOS CON LOS FILTROS SELECCIONADOS</td></tr>{% endfor %}</tbody></table></div>
+<div class="table-responsive"><table class="table tabla-rec bg-white mb-0"><thead><tr><th>FECHA</th><th>TIPO</th><th>CONCEPTO</th><th>DETALLE</th><th>MONTO</th><th>ACCIÓN</th></tr></thead><tbody>{% for mv in movimientos %}<tr><td>{{ mv.fecha.strftime('%d/%m/%Y') if mv.fecha else '' }}</td><td><span class="badge {% if mv.tipo=='CUOTA SOCIAL' %}bg-primary{% elif mv.tipo=='PROYECTO' %}bg-success{% elif mv.tipo=='DONACION' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}" style="font-size:9px;">{{ mv.tipo }}</span></td><td style="text-align:left;">{{ mv.concepto }}</td><td style="text-align:left;">{{ mv.detalle or '-' }}</td><td class="num" style="color:#17a2b8;">${{ "{:,.2f}".format(mv.monto) }}</td><td>{% if mv.origen == 'CUOTA' %}<button type="button" class="btn btn-warning btn-sm btn-editar-cuota" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarCuota" data-id="{{ mv.id }}" data-mes="{{ mv.mes }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-monto="{{ mv.monto }}">✏️ EDITAR</button>{% elif mv.origen == 'EVENTO' %}<button type="button" class="btn btn-warning btn-sm btn-editar-evento" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarEvento" data-id="{{ mv.id }}" data-nombre="{{ mv.concepto|e }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-monto="{{ mv.monto }}">✏️ EDITAR</button>{% else %}<button type="button" class="btn btn-warning btn-sm btn-editar-extra" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarExtra" data-id="{{ mv.id }}" data-mes="{{ mv.mes }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-tipo="{{ mv.tipo_original }}" data-concepto="{{ mv.concepto|e }}" data-monto="{{ mv.monto }}" data-origen="{{ mv.detalle|e }}" data-referencia="{{ mv.referencia|e }}">✏️ EDITAR</button>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="text-center">NO HAY MOVIMIENTOS CON LOS FILTROS SELECCIONADOS</td></tr>{% endfor %}</tbody></table></div>
 </div>
 </div>
 
@@ -67,7 +67,49 @@ body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:11px;b
 <button class="btn btn-primary btn-sm fw-bold" onclick="window.print()">🖨️ IMPRIMIR</button>
 <a href="/tesoreria" class="btn btn-secondary btn-sm fw-bold">VOLVER A CUOTAS</a>
 </div>
+
+<!-- MODAL EDITAR CUOTA -->
+<div class="modal fade" id="modalEditarCuota" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form method="POST" id="formEditarCuota" action=""><input type="hidden" name="filtro_anio" value="{{ anio_actual }}"><input type="hidden" name="filtro_mes" value="{{ mes_actual }}"><input type="hidden" name="filtro_tipo" value="{{ tipo_actual }}"><div class="modal-header" style="background:#F7A81B;color:#000;"><h6 class="modal-title fw-bold" id="tituloEditarCuota">EDITAR CUOTA SOCIAL</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" style="font-size:12px;"><div class="mb-2"><label class="fw-bold">MES:</label><select name="mes_anio" id="editMesCuota" class="form-select form-select-sm" required>{% for m in meses_lista %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div><div class="mb-2"><label class="fw-bold">FECHA DE PAGO:</label><input type="date" name="fecha" id="editFechaCuota" class="form-control form-control-sm" required></div><div class="mb-2"><label class="fw-bold">MONTO $:</label><input type="number" step="0.01" name="monto" id="editMontoCuota" class="form-control form-control-sm" required></div><small class="text-muted">EL SOCIO NO SE CAMBIA EN ESTA EDICIÓN.</small></div><div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">CANCELAR</button><button type="submit" class="btn btn-warning btn-sm fw-bold">GUARDAR CAMBIOS</button></div></form></div></div></div>
+<!-- MODAL EDITAR EVENTO -->
+<div class="modal fade" id="modalEditarEvento" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><form method="POST" id="formEditarEvento" action=""><input type="hidden" name="filtro_anio" value="{{ anio_actual }}"><input type="hidden" name="filtro_mes" value="{{ mes_actual }}"><input type="hidden" name="filtro_tipo" value="{{ tipo_actual }}"><div class="modal-header" style="background:#F7A81B;color:#000;"><h6 class="modal-title fw-bold" id="tituloEditarEvento">EDITAR EVENTO DE PROYECTO</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" style="font-size:12px;"><div class="mb-2"><label class="fw-bold">NOMBRE DEL EVENTO:</label><input type="text" name="nombre" id="editNombreEvento" class="form-control form-control-sm" required style="text-transform:uppercase;"></div><div class="mb-2"><label class="fw-bold">FECHA DEL EVENTO:</label><input type="date" name="fecha" id="editFechaEvento" class="form-control form-control-sm" required></div><div class="mb-2"><label class="fw-bold">MONTO RECAUDADO $:</label><input type="number" step="0.01" name="monto" id="editMontoEvento" class="form-control form-control-sm" required></div><small class="text-muted">EL PROYECTO NO SE CAMBIA EN ESTA EDICIÓN.</small></div><div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">CANCELAR</button><button type="submit" class="btn btn-warning btn-sm fw-bold">GUARDAR CAMBIOS</button></div></form></div></div></div>
+<!-- MODAL EDITAR DONACIÓN / OTRO INGRESO -->
+<div class="modal fade" id="modalEditarExtra" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><form method="POST" id="formEditarExtra" action="" enctype="multipart/form-data"><input type="hidden" name="filtro_anio" value="{{ anio_actual }}"><input type="hidden" name="filtro_mes" value="{{ mes_actual }}"><input type="hidden" name="filtro_tipo" value="{{ tipo_actual }}"><div class="modal-header" style="background:#F7A81B;color:#000;"><h6 class="modal-title fw-bold" id="tituloEditarExtra">EDITAR INGRESO</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" style="font-size:12px;"><div class="row"><div class="col-md-4 mb-2"><label class="fw-bold">MES:</label><select name="mes_anio" id="editMesExtra" class="form-select form-select-sm" required>{% for m in meses_lista %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select></div><div class="col-md-4 mb-2"><label class="fw-bold">FECHA:</label><input type="date" name="fecha" id="editFechaExtra" class="form-control form-control-sm" required></div><div class="col-md-4 mb-2"><label class="fw-bold">TIPO:</label><select name="tipo" id="editTipoExtra" class="form-select form-select-sm" required><option value="DONACION">DONACION</option><option value="PATROCINIO">PATROCINIO</option><option value="VENTA">VENTA</option><option value="APORTACION">APORTACION</option><option value="RIFA">RIFA</option><option value="OTRO">OTRO</option></select></div></div><div class="row"><div class="col-md-8 mb-2"><label class="fw-bold">CONCEPTO:</label><input type="text" name="concepto" id="editConceptoExtra" class="form-control form-control-sm" required style="text-transform:uppercase;"></div><div class="col-md-4 mb-2"><label class="fw-bold">MONTO $:</label><input type="number" step="0.01" name="monto" id="editMontoExtra" class="form-control form-control-sm" required></div></div><div class="row"><div class="col-md-6 mb-2"><label class="fw-bold">ORIGEN / QUIEN DONA:</label><input type="text" name="origen" id="editOrigenExtra" class="form-control form-control-sm"></div><div class="col-md-6 mb-2"><label class="fw-bold">REFERENCIA:</label><input type="text" name="referencia" id="editReferenciaExtra" class="form-control form-control-sm"></div></div><div class="mb-2"><label class="fw-bold">COMPROBANTE (OPCIONAL, SOLO SI LO QUIERES CAMBIAR):</label><input type="file" name="comprobante" class="form-control form-control-sm" accept=".pdf,.png,.jpg,.jpeg"></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">CANCELAR</button><button type="submit" class="btn btn-warning btn-sm fw-bold">GUARDAR CAMBIOS</button></div></form></div></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+// EDITAR: llena el modal correspondiente con los datos del renglón
+document.querySelectorAll('.btn-editar-cuota').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.getElementById('formEditarCuota').action = '/tesoreria/recaudacion-mensual/editar-cuota/' + b.dataset.id;
+    document.getElementById('tituloEditarCuota').textContent = 'EDITAR CUOTA #' + b.dataset.id;
+    document.getElementById('editMesCuota').value = b.dataset.mes;
+    document.getElementById('editFechaCuota').value = b.dataset.fecha;
+    document.getElementById('editMontoCuota').value = b.dataset.monto;
+  });
+});
+document.querySelectorAll('.btn-editar-evento').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.getElementById('formEditarEvento').action = '/tesoreria/recaudacion-mensual/editar-evento/' + b.dataset.id;
+    document.getElementById('tituloEditarEvento').textContent = 'EDITAR EVENTO #' + b.dataset.id;
+    document.getElementById('editNombreEvento').value = b.dataset.nombre;
+    document.getElementById('editFechaEvento').value = b.dataset.fecha;
+    document.getElementById('editMontoEvento').value = b.dataset.monto;
+  });
+});
+document.querySelectorAll('.btn-editar-extra').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.getElementById('formEditarExtra').action = '/tesoreria/recaudacion-mensual/editar-extra/' + b.dataset.id;
+    document.getElementById('tituloEditarExtra').textContent = 'EDITAR INGRESO #' + b.dataset.id;
+    document.getElementById('editMesExtra').value = b.dataset.mes;
+    document.getElementById('editFechaExtra').value = b.dataset.fecha;
+    document.getElementById('editTipoExtra').value = b.dataset.tipo;
+    document.getElementById('editConceptoExtra').value = b.dataset.concepto;
+    document.getElementById('editMontoExtra').value = b.dataset.monto;
+    document.getElementById('editOrigenExtra').value = b.dataset.origen;
+    document.getElementById('editReferenciaExtra').value = b.dataset.referencia;
+  });
+});
+</script>
 </body>
 </html>
