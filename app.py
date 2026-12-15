@@ -1,10 +1,10 @@
 # ============================================================
 # ROTARY CREEL - app.py
-# VERSION_APP_ROTARY_CREEL = "2026-11-23_PROYECTO-META-FECHAS-EDITAR_V14"
+# VERSION_APP_ROTARY_CREEL = "2026-11-23_CUOTAS-ANIO-ROTARIO_V15"
 # Incluye: /tesoreria/historico + /_version + OTROS INGRESOS (DONACION solo si concepto lo dice)
 # Si en GitHub NO ves esta linea 3, NO se subio este archivo.
 # ============================================================
-APP_VERSION = "2026-11-23_PROYECTO-META-FECHAS-EDITAR_V14"
+APP_VERSION = "2026-11-23_CUOTAS-ANIO-ROTARIO_V15"
 from sqlalchemy import func
 from flask import Flask, render_template, render_template_string, request, redirect, url_for, session, flash
 from flask_sqlalchemy import SQLAlchemy
@@ -51,9 +51,19 @@ db = SQLAlchemy(app, engine_options={
 
 MESES_CONTROL = [
     "JUN 2025", "JUL 2025", "AGO 2025", "SEP 2025", "OCT 2025", "NOV 2025", "DIC 2025",
-    "ENE 2026", "FEB 2026", "MAR 2026", "ABR 2026", "MAY 2026", "JUN 2026",
-    "JUL 2026", "AGO 2026", "SEP 2026", "OCT 2026", "NOV 2026", "DIC 2026",
-    "ENE 2027", "FEB 2027", "MAR 2027", "ABR 2027", "MAY 2027", "JUN 2027"
+    "ENE 2026", "FEB 2026", "MAR 2026", "ABR 2026", "MAY 2026", "JUN 2026", "JUL 2026",
+    "AGO 2026", "SEP 2026", "OCT 2026", "NOV 2026", "DIC 2026", "ENE 2027", "FEB 2027",
+    "MAR 2027", "ABR 2027", "MAY 2027", "JUN 2027", "JUL 2027", "AGO 2027", "SEP 2027",
+    "OCT 2027", "NOV 2027", "DIC 2027", "ENE 2028", "FEB 2028", "MAR 2028", "ABR 2028",
+    "MAY 2028", "JUN 2028", "JUL 2028", "AGO 2028", "SEP 2028", "OCT 2028", "NOV 2028",
+    "DIC 2028", "ENE 2029", "FEB 2029", "MAR 2029", "ABR 2029", "MAY 2029", "JUN 2029",
+    "JUL 2029", "AGO 2029", "SEP 2029", "OCT 2029", "NOV 2029", "DIC 2029", "ENE 2030",
+    "FEB 2030", "MAR 2030", "ABR 2030", "MAY 2030", "JUN 2030", "JUL 2030", "AGO 2030",
+    "SEP 2030", "OCT 2030", "NOV 2030", "DIC 2030", "ENE 2031", "FEB 2031", "MAR 2031",
+    "ABR 2031", "MAY 2031", "JUN 2031", "JUL 2031", "AGO 2031", "SEP 2031", "OCT 2031",
+    "NOV 2031", "DIC 2031", "ENE 2032", "FEB 2032", "MAR 2032", "ABR 2032", "MAY 2032",
+    "JUN 2032", "JUL 2032", "AGO 2032", "SEP 2032", "OCT 2032", "NOV 2032", "DIC 2032",
+    "ENE 2033", "FEB 2033", "MAR 2033", "ABR 2033", "MAY 2033", "JUN 2033", "JUL 2033",
 ]
 
 MESES_NOMBRES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"]
