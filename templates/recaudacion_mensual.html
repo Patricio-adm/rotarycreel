@@ -12,6 +12,7 @@ body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:13px;b
 .tabla-rec td{font-size:11px;text-align:center;padding:4px 3px;border:1px solid #000;vertical-align:middle;}
 .tabla-rec td.num{text-align:right;font-weight:700;}
 .tabla-rec tr.total td{background:#e3f2fd;font-weight:900;}
+.th-orden{cursor:pointer;} .th-orden:hover{background:#1a5cb8 !important;} .flecha-orden{font-size:9px;color:#F7A81B;}
 .mes-link{color:#17458F;font-weight:900;text-decoration:underline;cursor:pointer;}
 @media print{ .no-print{display:none !important;} body{background:white;} }
 </style>
@@ -59,9 +60,10 @@ body{font-family:'Segoe UI',sans-serif;text-transform:uppercase;font-size:13px;b
 <div class="card mb-3" style="border:2px solid #17a2b8;">
 <div class="card-header d-flex justify-content-between" style="background:#17a2b8;color:white;"><span>🧾 DETALLE DE INGRESOS - {{ etiqueta_periodo }} | {{ etiqueta_tipo }}</span><span class="badge bg-light text-dark">{{ movimientos|length }} MOVIMIENTOS</span></div>
 <div class="card-body p-0">
-<div class="table-responsive"><table class="table tabla-rec bg-white mb-0"><thead><tr><th>FECHA</th><th>TIPO</th><th>CONCEPTO</th><th>DETALLE</th><th>MONTO</th><th>ACCIÓN</th></tr></thead><tbody>{% for mv in movimientos %}<tr><td>{{ mv.fecha.strftime('%d/%m/%Y') if mv.fecha else '' }}</td><td><span class="badge {% if mv.tipo=='CUOTA SOCIAL' %}bg-primary{% elif mv.tipo=='PROYECTO' %}bg-success{% elif mv.tipo=='DONACION' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}" style="font-size:9px;">{{ mv.tipo }}</span></td><td style="text-align:left;">{{ mv.concepto }}</td><td style="text-align:left;">{{ mv.detalle or '-' }}</td><td class="num" style="color:#17a2b8;">${{ "{:,.2f}".format(mv.monto) }}</td><td>{% if mv.origen == 'CUOTA' %}<button type="button" class="btn btn-warning btn-sm btn-editar-cuota" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarCuota" data-id="{{ mv.id }}" data-mes="{{ mv.mes }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-monto="{{ mv.monto }}">✏️ EDITAR</button>{% elif mv.origen == 'EVENTO' %}<button type="button" class="btn btn-warning btn-sm btn-editar-evento" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarEvento" data-id="{{ mv.id }}" data-nombre="{{ mv.concepto|e }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-monto="{{ mv.monto }}">✏️ EDITAR</button>{% else %}<button type="button" class="btn btn-warning btn-sm btn-editar-extra" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarExtra" data-id="{{ mv.id }}" data-mes="{{ mv.mes }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-tipo="{{ mv.tipo_original }}" data-concepto="{{ mv.concepto|e }}" data-monto="{{ mv.monto }}" data-origen="{{ mv.detalle|e }}" data-referencia="{{ mv.referencia|e }}">✏️ EDITAR</button>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="text-center">NO HAY MOVIMIENTOS CON LOS FILTROS SELECCIONADOS</td></tr>{% endfor %}</tbody></table></div>
+<div class="table-responsive"><table class="table tabla-rec bg-white mb-0" id="tablaDetalle"><thead><tr><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarDetalle(0)">FECHA<span class="flecha-orden" id="flecha-detalle-0"> ▼</span></th><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarDetalle(1)">TIPO<span class="flecha-orden" id="flecha-detalle-1"></span></th><th class="th-orden" title="HAZ CLIC PARA ORDENAR" onclick="ordenarDetalle(2)">CONCEPTO<span class="flecha-orden" id="flecha-detalle-2"></span></th><th>DETALLE</th><th>MONTO</th><th>ACCIÓN</th></tr></thead><tbody>{% for mv in movimientos %}<tr><td data-sort="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}">{{ mv.fecha.strftime('%d/%m/%Y') if mv.fecha else '' }}</td><td data-sort="{{ mv.tipo }}"><span class="badge {% if mv.tipo=='CUOTA SOCIAL' %}bg-primary{% elif mv.tipo=='PROYECTO' %}bg-success{% elif mv.tipo=='DONACION' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}" style="font-size:9px;">{{ mv.tipo }}</span></td><td style="text-align:left;" data-sort="{{ mv.concepto }}">{{ mv.concepto }}</td><td style="text-align:left;">{{ mv.detalle or '-' }}</td><td class="num" style="color:#17a2b8;">${{ "{:,.2f}".format(mv.monto) }}</td><td>{% if mv.origen == 'CUOTA' %}<button type="button" class="btn btn-warning btn-sm btn-editar-cuota" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarCuota" data-id="{{ mv.id }}" data-mes="{{ mv.mes }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-monto="{{ mv.monto }}">✏️ EDITAR</button>{% elif mv.origen == 'EVENTO' %}<button type="button" class="btn btn-warning btn-sm btn-editar-evento" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarEvento" data-id="{{ mv.id }}" data-nombre="{{ mv.concepto|e }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-monto="{{ mv.monto }}">✏️ EDITAR</button>{% else %}<button type="button" class="btn btn-warning btn-sm btn-editar-extra" style="font-size:10px;" data-bs-toggle="modal" data-bs-target="#modalEditarExtra" data-id="{{ mv.id }}" data-mes="{{ mv.mes }}" data-fecha="{{ mv.fecha.strftime('%Y-%m-%d') if mv.fecha else '' }}" data-tipo="{{ mv.tipo_original }}" data-concepto="{{ mv.concepto|e }}" data-monto="{{ mv.monto }}" data-origen="{{ mv.detalle|e }}" data-referencia="{{ mv.referencia|e }}">✏️ EDITAR</button>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="text-center">NO HAY MOVIMIENTOS CON LOS FILTROS SELECCIONADOS</td></tr>{% endfor %}</tbody></table></div>
 </div>
 </div>
+<div class="text-muted mt-1 mb-2" style="font-size:10px;">HAZ CLIC EN FECHA, TIPO O CONCEPTO PARA ORDENAR EL DETALLE.</div>
 
 <div class="d-flex gap-2 justify-content-center no-print">
 <button class="btn btn-primary btn-sm fw-bold" onclick="window.print()">🖨️ IMPRIMIR</button>
@@ -110,6 +112,28 @@ document.querySelectorAll('.btn-editar-extra').forEach(function(b){
     document.getElementById('editReferenciaExtra').value = b.dataset.referencia;
   });
 });
+</script>
+
+<script>
+// ORDENAR DETALLE: clic en FECHA, TIPO o CONCEPTO ordena esa columna; otro clic invierte el orden
+var dirDetalle = {0:'desc'};
+function ordenarDetalle(col){
+  var tbody = document.querySelector('#tablaDetalle tbody');
+  var filas = Array.from(tbody.querySelectorAll('tr'));
+  if(!filas.length) return;
+  dirDetalle[col] = (dirDetalle[col] === 'asc') ? 'desc' : 'asc';
+  var dir = dirDetalle[col];
+  filas.sort(function(a, b){
+    var va = (a.children[col] && a.children[col].getAttribute('data-sort')) || '';
+    var vb = (b.children[col] && b.children[col].getAttribute('data-sort')) || '';
+    var cmp = va.localeCompare(vb, 'es', {sensitivity:'base'});
+    return dir === 'asc' ? cmp : -cmp;
+  });
+  filas.forEach(function(f){ tbody.appendChild(f); });
+  document.querySelectorAll('#tablaDetalle .flecha-orden').forEach(function(s){ s.textContent = ''; });
+  var flecha = document.getElementById('flecha-detalle-' + col);
+  if(flecha) flecha.textContent = (dir === 'asc') ? ' ▲' : ' ▼';
+}
 </script>
 </body>
 </html>
