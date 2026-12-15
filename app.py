@@ -2078,7 +2078,7 @@ def recaudacion_mensual():
             continue
         if tipo_filtro not in ('TODOS', 'CUOTAS'):
             continue
-        nombre_socio = p.socio.nombre if getattr(p, 'socio', None) else ''
+        nombre_socio = p.socio.nombre_completo if getattr(p, 'socio', None) else ''
         movimientos.append({'fecha': p.fecha_pago, 'tipo': 'CUOTA SOCIAL', 'concepto': 'CUOTA SOCIAL', 'detalle': nombre_socio, 'monto': p.monto or 0})
     for e in eventos:
         mes_e = mes_de_fecha(e.fecha_evento)
