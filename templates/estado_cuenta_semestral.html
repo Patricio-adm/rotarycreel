@@ -2,10 +2,7 @@
 <html lang="es"><head><meta charset="UTF-8">
 <title>Estado de Cuenta Semestral - Rotary Creel</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-<style>
-/* MAYUSCULAS AUTOMATICAS: todo cuadro de texto se ve y se guarda en mayusculas */
-input[type="text"], input:not([type]), textarea { text-transform: uppercase; }
-body{font-family: Segoe UI, sans-serif; text-transform: uppercase; font-size: 11px; background:#f4f6f9;} .header-rotary{background:#17458F; color:white; padding:12px 20px; border-bottom:4px solid #F7A81B;} .card-header-rotary{background:#17458F; color:white; font-weight:700; font-size:11px;} .monto-pos{color:#28a745; font-weight:900;} .monto-neg{color:#dc3545; font-weight:900;} .table-small{font-size:10px;} .balance-positivo{background:#d4edda; color:#155724; font-weight:900; font-size:14px;} .balance-negativo{background:#f8d7da; color:#721c24; font-weight:900; font-size:14px;}
+<style>body{font-family: Segoe UI, sans-serif; text-transform: uppercase; font-size: 11px; background:#f4f6f9;} .header-rotary{background:#17458F; color:white; padding:12px 20px; border-bottom:4px solid #F7A81B;} .card-header-rotary{background:#17458F; color:white; font-weight:700; font-size:11px;} .monto-pos{color:#28a745; font-weight:900;} .monto-neg{color:#dc3545; font-weight:900;} .table-small{font-size:10px;} .balance-positivo{background:#d4edda; color:#155724; font-weight:900; font-size:14px;} .balance-negativo{background:#f8d7da; color:#721c24; font-weight:900; font-size:14px;}
 .print-header{display:none;}
 @media print{
 @page{margin:12mm 10mm;}
@@ -52,7 +49,11 @@ body{background:white !important; font-size:10px;}
 <div class="card shadow-sm mb-3"><div class="card-header card-header-rotary">GASTOS - {{ titulo_periodo }} - <span class="badge bg-light text-danger">- ${{ total_egresos|miles }}</span></div><div class="card-body p-2"><table class="table table-bordered table-sm mb-0 table-small"><thead class="table-light"><tr><th>MES</th><th>FECHA</th><th>CONCEPTO</th><th>CENTRO</th><th class="text-end">MONTO</th></tr></thead><tbody>{% for g in gastos_semestre %}<tr><td>{{ g.mes_anio }}</td><td>{{ g.fecha.strftime("%d/%m/%Y") if g.fecha else "-" }}</td><td>{{ g.concepto }}</td><td>{{ g.centro_costo }}</td><td class="text-end monto-neg">- ${{ g.monto|miles }}</td></tr>{% else %}<tr><td colspan="5" class="text-center">SIN GASTOS EN ESTE SEMESTRE</td></tr>{% endfor %}</tbody></table></div></div>
 <div class="row mb-3"><div class="col-md-6"><div class="card shadow-sm h-100"><div class="card-header card-header-rotary">OTROS INGRESOS - <span class="badge bg-light" style="color:#17a2b8;">+ ${{ total_otros|miles }}</span></div><div class="card-body p-2"><table class="table table-bordered table-sm mb-0 table-small"><thead class="table-light"><tr><th>MES</th><th>CONCEPTO</th><th class="text-end">MONTO</th></tr></thead><tbody>{% for ing in ingresos_extra %}<tr><td>{{ ing.mes_anio }}</td><td>{{ ing.concepto }}</td><td class="text-end monto-pos" style="color:#17a2b8;">+ ${{ ing.monto|miles }}</td></tr>{% else %}<tr><td colspan="3" class="text-center">SIN OTROS INGRESOS EN ESTE SEMESTRE</td></tr>{% endfor %}</tbody></table></div></div></div>
 <div class="col-md-6"><div class="card shadow-sm h-100"><div class="card-header card-header-rotary">INGRESOS PROYECTOS - <span class="badge bg-light text-primary">+ ${{ total_proyectos|miles }}</span></div><div class="card-body p-2"><table class="table table-bordered table-sm mb-0 table-small"><thead class="table-light"><tr><th>EVENTO</th><th>FECHA</th><th class="text-end">RECAUDADO</th></tr></thead><tbody>{% for e in eventos_semestre %}<tr><td>{{ e.nombre }}</td><td>{{ e.fecha_evento.strftime("%d/%m/%Y") if e.fecha_evento else "-" }}</td><td class="text-end monto-pos">+ ${{ e.monto_recaudado|miles }}</td></tr>{% else %}<tr><td colspan="3" class="text-center">SIN INGRESOS POR PROYECTOS EN ESTE SEMESTRE</td></tr>{% endfor %}</tbody></table></div></div></div></div>
-{% endif %}</div>
+{% endif %}</div><style>
+/* MAYUSCULAS AUTOMATICAS: todo cuadro de texto se ve y se guarda en mayusculas */
+input[type="text"], input:not([type]), textarea { text-transform: uppercase; }
+</style>
+
 <script>
 // MAYUSCULAS AUTOMATICAS: lo que se escribe en cualquier cuadro de texto se convierte a mayusculas al momento
 document.addEventListener('input', function(e){

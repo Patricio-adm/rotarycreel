@@ -3,10 +3,7 @@
 <title>Ingresos por Proyectos - Rotary Creel</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-<style>
-/* MAYUSCULAS AUTOMATICAS: todo cuadro de texto se ve y se guarda en mayusculas */
-input[type="text"], input:not([type]), textarea { text-transform: uppercase; }
-body{font-family:Segoe UI,sans-serif;text-transform:uppercase;font-size:11px;background:#f4f6f9;}
+<style>body{font-family:Segoe UI,sans-serif;text-transform:uppercase;font-size:11px;background:#f4f6f9;}
 .header-rotary{background:#17458F;color:white;padding:12px 20px;border-bottom:4px solid #F7A81B;}
 .card-header-rotary{background:#17458F;color:white;font-weight:700;font-size:12px;}
 .monto-pos{color:#198754;font-weight:700;} .monto-neg{color:#dc3545;font-weight:700;}
@@ -224,6 +221,10 @@ function actualizarAvanceIngreso(){
   document.getElementById('avanceIngresoDetalle').textContent='Recaudado $'+fmt(rec)+' de $'+fmt(meta)+' de meta'+(meta>0?'':' (sin meta definida - edita el proyecto para ponerla)')+'.';
 }
 </script>
+<style>
+/* MAYUSCULAS AUTOMATICAS: todo cuadro de texto se ve y se guarda en mayusculas */
+input[type="text"], input:not([type]), textarea { text-transform: uppercase; }
+</style>
 
 <script>
 // MAYUSCULAS AUTOMATICAS: lo que se escribe en cualquier cuadro de texto se convierte a mayusculas al momento
