@@ -42,7 +42,7 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 </div>
 
 <div class="card shadow-sm">
-<div class="card-header card-header-rotary">GASTOS {{ mes_actual }} - TOTAL ADMIN ${{ "%.2f"|format(total_admin) }} | PROYECTO ${{ "%.2f"|format(total_proyecto) }} | GASTOS TOTALES DEL MES ${{ "%.2f"|format(total_admin + total_proyecto) }}</div>
+<div class="card-header card-header-rotary">GASTOS {{ mes_actual }} - TOTAL ADMIN ${{ "%.2f"|format(total_admin) }} | PROYECTO ${{ "%.2f"|format(total_proyecto) }}</div>
 <div class="card-body p-0">
 <div class="table-responsive">
 <table class="table table-bordered table-hover table-sm mb-0 text-center align-middle" style="font-size:11px;">
@@ -287,5 +287,6 @@ function quitarFotoEditar(){
   document.getElementById('editPreviewContainer').style.display = 'none';
 }
 </script>
+{% include 'calculadora_tesorero.html' %}
 </body>
 </html>
