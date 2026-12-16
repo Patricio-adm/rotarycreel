@@ -2027,6 +2027,62 @@ def estado_cuenta_semestral():
                            ingresos_extra=ingresos_extra_all, eventos_semestre=eventos_all,
                            anios_lista=anios_lista)
 
+@app.route('/tesoreria/estado-cuenta-anual')
+def estado_cuenta_anual():
+    # REPORTE ANUAL: AÑO ROTARIO, del 1 de JULIO al 30 de JUNIO del año siguiente. TODOS pueden verlo (igual que el mensual).
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    try:
+        anio = int(request.args.get('anio', datetime.now().year))
+    except Exception:
+        anio = datetime.now().year
+    semestre = 0  # ANUAL: no hay semestre
+    anio = max(2024, min(anio, datetime.now().year + 1))
+    # AÑO ROTARIO: JULIO del año elegido a JUNIO del año siguiente (1 JUL - 30 JUN)
+    pares_mes = [(anio, m) for m in [7, 8, 9, 10, 11, 12]] + [(anio + 1, m) for m in [1, 2, 3, 4, 5, 6]]
+    # El club se fundo en NOV 2024: quitar los meses anteriores a la fundacion
+    pares_mes = [(y, m) for (y, m) in pares_mes if (y, m) >= (2024, 11)]
+    meses_str = [f"{MESES_NOMBRES[m-1]} {y}" for (y, m) in pares_mes]
+    config = ConfiguracionTesoreria.query.first()
+    saldo_fundacion = float(config.saldo_inicial or 0.0) if config else 0.0
+    if meses_str:
+        saldo_inicial, etiqueta_saldo_inicial, mes_anterior = _saldo_inicial_mes(meses_str[0], saldo_fundacion)
+    else:
+        saldo_inicial, etiqueta_saldo_inicial, mes_anterior = float(saldo_fundacion or 0.0), "SALDO INICIAL (FUNDACIÓN)", None
+    detalle_meses = []
+    saldo_corrido = saldo_inicial
+    tot_cuotas = tot_proy = tot_otros = tot_gadm = tot_gproy = 0.0
+    pagos_all = []; gastos_all = []; ingresos_extra_all = []; eventos_all = []
+    for ms in meses_str:
+        tot = _totales_mes(ms)
+        saldo_corrido += tot['balance']
+        detalle_meses.append({'mes': ms, 'num_pagos': len(tot['pagos_cuotas']), 'cuotas': tot['cuotas'], 'proyectos': tot['proyectos'], 'otros': tot['otros'],
+                              'gastos_admin': tot['gastos_admin'], 'gastos_proy': tot['gastos_proy'],
+                              'ingresos': tot['ingresos'], 'egresos': tot['egresos'], 'balance': tot['balance'],
+                              'saldo_acumulado': saldo_corrido})
+        tot_cuotas += tot['cuotas']; tot_proy += tot['proyectos']; tot_otros += tot['otros']
+        tot_gadm += tot['gastos_admin']; tot_gproy += tot['gastos_proy']
+        pagos_all += tot['pagos_cuotas']; gastos_all += tot['gastos_admin_list'] + tot['gastos_proy_list']
+        ingresos_extra_all += tot['ingresos_extra']; eventos_all += tot['eventos']
+    total_ingresos = tot_cuotas + tot_proy + tot_otros
+    total_egresos = tot_gadm + tot_gproy
+    balance_semestre = total_ingresos - total_egresos
+    saldo_final = saldo_inicial + balance_semestre
+    titulo_periodo = f"AÑO ROTARIO {anio}/{anio + 1}"
+    anios_lista = list(range(2024, datetime.now().year + 1))
+    return render_template('estado_cuenta_anual.html',
+                           anio=anio, semestre=semestre, titulo_periodo=titulo_periodo,
+                           meses_semestre=meses_str, detalle_meses=detalle_meses,
+                           saldo_inicial=saldo_inicial, etiqueta_saldo_inicial=etiqueta_saldo_inicial,
+                           mes_anterior=mes_anterior,
+                           total_cuotas=tot_cuotas, total_proyectos=tot_proy, total_otros=tot_otros,
+                           total_gastos_admin=tot_gadm, total_gastos_proy=tot_gproy,
+                           total_ingresos=total_ingresos, total_egresos=total_egresos,
+                           balance_semestre=balance_semestre, saldo_final=saldo_final,
+                           pagos_cuotas=pagos_all, gastos_semestre=sorted(gastos_all, key=lambda g: g.fecha or date(2024,11,23), reverse=True),
+                           ingresos_extra=ingresos_extra_all, eventos_semestre=eventos_all,
+                           anios_lista=anios_lista)
+
 @app.route('/tesoreria/recaudacion-mensual')
 def recaudacion_mensual():
     # RECAUDACION MENSUAL REDISEÑADA: todos los ingresos (cuotas, proyectos, donaciones, otros)
