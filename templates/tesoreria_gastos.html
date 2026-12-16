@@ -36,7 +36,7 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 <span class="ms-3 badge bg-dark">{{ gastos|length }} GASTOS EN {{ mes_actual }}</span>
 </div>
 <div>
-<button class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoGasto"><i class="bi bi-plus-circle"></i> + NUEVO GASTO CON FOTO</button>
+<a href="/tesoreria/gastos-por-recuperar" class="btn btn-success btn-sm fw-bold me-1">💰 GASTOS POR RECUPERAR</a><button class="btn btn-warning btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNuevoGasto"><i class="bi bi-plus-circle"></i> + NUEVO GASTO CON FOTO</button>
 </div>
 </div>
 </div>
@@ -65,7 +65,7 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 </td>
 <td>
 {% if g.foto_comprobante %}<a href="{{ g.foto_comprobante }}" target="_blank" class="btn btn-outline-primary btn-sm" style="font-size:9px;">VER</a>{% endif %}
-<button type="button" class="btn btn-outline-warning btn-sm btn-editar-gasto" style="font-size:9px;" data-bs-toggle="modal" data-bs-target="#modalEditarGasto" data-id="{{ g.id }}" data-fecha="{{ g.fecha.strftime('%Y-%m-%d') if g.fecha else '' }}" data-concepto="{{ g.concepto|e }}" data-centro="{{ g.centro_costo }}" data-proyecto="{{ g.proyecto_id or '' }}" data-monto="{{ g.monto }}" data-comprobante="{{ (g.comprobante or '')|e }}" data-notas="{{ (g.notas or '')|e }}" data-foto="{{ 'SI' if g.foto_comprobante else 'NO' }}"><i class="bi bi-pencil-square"></i></button> <form method="POST" action="/tesoreria/gastos/eliminar/{{ g.id }}" class="d-inline" onsubmit="return confirm('¿Eliminar?')"><input type="hidden" name="filtro_actual" value="{{ mes_actual }}"><button class="btn btn-outline-danger btn-sm" style="font-size:9px;"><i class="bi bi-trash"></i></button></form>
+<button type="button" class="btn btn-outline-warning btn-sm btn-editar-gasto" style="font-size:9px;" data-bs-toggle="modal" data-bs-target="#modalEditarGasto" data-id="{{ g.id }}" data-fecha="{{ g.fecha.strftime('%Y-%m-%d') if g.fecha else '' }}" data-concepto="{{ g.concepto|e }}" data-centro="{{ g.centro_costo }}" data-proyecto="{{ g.proyecto_id or '' }}" data-monto="{{ g.monto }}" data-comprobante="{{ (g.comprobante or '')|e }}" data-notas="{{ (g.notas or '')|e }}" data-foto="{{ 'SI' if g.foto_comprobante else 'NO' }}"><i class="bi bi-pencil-square"></i></button> {% if g.id not in gastos_con_recuperar %}<a href="/tesoreria/gasto-por-recuperar/nuevo?gasto_id={{ g.id }}" class="btn btn-outline-success btn-sm" style="font-size:9px;">💰 POR RECUPERAR</a>{% else %}<span class="badge bg-success" style="font-size:8px;">POR RECUPERAR</span>{% endif %} <form method="POST" action="/tesoreria/gastos/eliminar/{{ g.id }}" class="d-inline" onsubmit="return confirm('¿Eliminar?')"><input type="hidden" name="filtro_actual" value="{{ mes_actual }}"><button class="btn btn-outline-danger btn-sm" style="font-size:9px;"><i class="bi bi-trash"></i></button></form>
 </td>
 </tr>
 {% if g.foto_comprobante %}
@@ -158,6 +158,11 @@ body { font-family: 'Segoe UI', sans-serif; text-transform: uppercase; font-size
 
 </div>
 
+</div>
+<div class="form-check mt-3 p-2" style="background:#fff3cd; border-radius:6px; border:1px solid #ffc107;">
+  <input class="form-check-input" type="checkbox" name="por_recuperar" value="SI" id="chkPorRecuperar">
+  <label class="form-check-label fw-bold" for="chkPorRecuperar" style="font-size:11px;">💰 ESTE GASTO LO VAN A DEVOLVER LOS SOCIOS (POR RECUPERAR)</label>
+  <div style="font-size:9px; color:#666; text-transform:none;">Al guardar, te lleva a repartir el gasto entre los socios para controlar quién ya devolvió su parte.</div>
 </div>
 <div class="modal-footer">
 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>

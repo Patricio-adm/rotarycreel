@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<title>Gastos por Recuperar - Rotary Creel</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>body{font-family: Segoe UI, sans-serif; text-transform: uppercase; font-size: 11px; background:#f4f6f9;} .header-rotary{background:#17458F; color:white; padding:12px 20px; border-bottom:4px solid #F7A81B;} .card-header-rotary{background:#17458F; color:white; font-weight:700; font-size:11px;} .monto-pos{color:#28a745; font-weight:900;} .monto-neg{color:#dc3545; font-weight:900;} .table-small{font-size:10px;} .balance-positivo{background:#d4edda; color:#155724; font-weight:900; font-size:14px;} .balance-negativo{background:#f8d7da; color:#721c24; font-weight:900; font-size:14px;}
+.print-header{display:none;}
+@media print{
+@page{margin:12mm 10mm;}
+body{background:white !important; font-size:10px;}
+.no-print{display:none !important;}
+.print-header{display:flex !important; justify-content:space-between; align-items:center; border-bottom:3px solid #F7A81B; padding-bottom:8px; margin-bottom:12px;}
+.container-fluid{padding:0 !important;}
+.card{break-inside:avoid; page-break-inside:avoid; box-shadow:none !important;}
+.evitar-corte{break-inside:avoid; page-break-inside:avoid;}
+*{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+}
+</style>
+</head>
+<body>
+<div class="header-rotary no-print d-flex justify-content-between align-items-center"><div><h5 class="mb-0 fw-bold" style="font-size:14px;">NUEVO GASTO POR RECUPERAR - ROTARY CLUB CREEL</h5><small style="font-size:9px;">REPARTIR UN GASTO DEL CLUB ENTRE LOS SOCIOS</small></div><div><a href="/tesoreria/gastos-por-recuperar" class="btn btn-light btn-sm fw-bold">← GASTOS POR RECUPERAR</a> <a href="/menu" class="btn btn-warning btn-sm fw-bold ms-1">MENU</a></div></div>
+<div class="container-fluid p-3">
+{% if not gasto_sel %}
+<div class="card shadow-sm mb-3"><div class="card-body p-2"><label class="fw-bold" style="font-size:11px;">ELIGE EL GASTO A REPARTIR:</label>
+<select class="form-select form-select-sm fw-bold" onchange="if(this.value) window.location='/tesoreria/gasto-por-recuperar/nuevo?gasto_id='+this.value;">
+<option value="">-- SELECCIONA UN GASTO ADMINISTRATIVO --</option>
+{% for g in gastos_disponibles %}<option value="{{ g.id }}">{{ g.fecha.strftime('%d/%m/%Y') if g.fecha else '' }} - {{ g.concepto }} - ${{ g.monto|miles }}</option>{% endfor %}
+</select>
+<small class="text-muted" style="font-size:9px;">Solo aparecen gastos administrativos que todavía no tienen control por recuperar.</small></div></div>
+{% else %}
+<div class="card shadow-sm mb-3"><div class="card-body p-2"><strong style="font-size:12px;">{{ gasto_sel.concepto }}</strong><br><small style="font-size:11px;">FECHA: {{ gasto_sel.fecha.strftime('%d/%m/%Y') if gasto_sel.fecha else '' }} | GASTO: <span class="monto-neg fw-bold">${{ gasto_sel.monto|miles }}</span></small></div></div>
+<form method="POST" action="/tesoreria/gasto-por-recuperar/nuevo">
+<input type="hidden" name="gasto_id" value="{{ gasto_sel.id }}">
+<div class="card shadow-sm mb-3"><div class="card-body p-2">
+<div class="d-flex align-items-end gap-2 flex-wrap"><div><label class="fw-bold" style="font-size:11px;">CUOTA IGUAL PARA TODOS $:</label><input type="number" id="cuotaIgual" class="form-control form-control-sm fw-bold" step="0.01" min="0" placeholder="Ej: 250"></div>
+<button type="button" class="btn btn-secondary btn-sm fw-bold" onclick="aplicarCuotaIgual()">APLICAR A TODOS</button>
+<small class="text-muted" style="font-size:9px;">Si la cuota es mayor que la parte exacta (ej: 250 en vez de 230.38), el sobrante queda en la caja del club.</small></div>
+<table class="table table-bordered table-sm mt-2 mb-0 table-small">
+<thead><tr class="table-light"><th>SOCIO</th><th class="text-end" style="width:180px;">CUOTA A COBRAR $</th></tr></thead>
+<tbody>{% for s in socios %}<tr><td class="text-start fw-bold">{{ s.nombre_completo }}</td><td><input type="number" name="cuota_{{ s.id }}" class="form-control form-control-sm fw-bold text-end cuota-input" step="0.01" min="0" value="{{ cuotas_def.get(s.id, 0) }}" oninput="recalcular()"></td></tr>{% endfor %}</tbody>
+<tfoot><tr class="table-light fw-bold"><td>TOTAL A COBRAR</td><td class="text-end" id="totalCobrar">$0.00</td></tr>
+<tr class="table-light fw-bold"><td>GASTO</td><td class="text-end monto-neg" id="totalGasto">${{ gasto_sel.monto|miles }}</td></tr>
+<tr class="table-light fw-bold"><td>SOBRANTE PARA EL CLUB</td><td class="text-end" id="sobrante">$0.00</td></tr></tfoot>
+</table>
+</div></div>
+<button type="submit" class="btn btn-success btn-sm fw-bold">CREAR CONTROL POR RECUPERAR</button>
+<a href="/tesoreria/gastos-por-recuperar" class="btn btn-secondary btn-sm ms-1">CANCELAR</a>
+</form>
+<script>
+var GASTO = {{ gasto_sel.monto }};
+function recalcular(){
+  var total = 0;
+  document.querySelectorAll('.cuota-input').forEach(function(el){ total += parseFloat(el.value || 0); });
+  document.getElementById('totalCobrar').textContent = '$' + total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  var sob = total - GASTO;
+  var el = document.getElementById('sobrante');
+  el.textContent = (sob >= 0 ? '+ $' : '- $') + Math.abs(sob).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  el.style.color = sob >= 0 ? '#28a745' : '#dc3545';
+}
+function aplicarCuotaIgual(){
+  var v = parseFloat(document.getElementById('cuotaIgual').value || 0);
+  if (v <= 0) { alert('Escribe la cuota igual para todos.'); return; }
+  document.querySelectorAll('.cuota-input').forEach(function(el){ el.value = v.toFixed(2); });
+  recalcular();
+}
+recalcular();
+</script>
+{% endif %}
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% include 'calculadora_tesorero.html' %}
+</body>
+</html>
