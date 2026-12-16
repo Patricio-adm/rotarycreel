@@ -197,6 +197,26 @@ class Gasto(db.Model):
     fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
     notas = db.Column(db.Text, nullable=True)
 
+class GastoPorRecuperar(db.Model):
+    __tablename__ = 'gastos_por_recuperar'
+    id = db.Column(db.Integer, primary_key=True)
+    gasto_id = db.Column(db.Integer, db.ForeignKey('gastos.id'), nullable=False)
+    fecha = db.Column(db.Date, nullable=False, default=datetime.utcnow)
+    concepto = db.Column(db.String(300), nullable=False)
+    monto_total = db.Column(db.Float, nullable=False)
+    estado = db.Column(db.String(20), default='PENDIENTE')  # PENDIENTE / PARCIAL / PAGADO
+
+class ReintegroSocio(db.Model):
+    __tablename__ = 'reintegros_socios'
+    id = db.Column(db.Integer, primary_key=True)
+    recuperar_id = db.Column(db.Integer, db.ForeignKey('gastos_por_recuperar.id'), nullable=False)
+    socio_id = db.Column(db.Integer, db.ForeignKey('socios.id'), nullable=False)
+    monto_asignado = db.Column(db.Float, nullable=False, default=0.0)
+    monto_pagado = db.Column(db.Float, default=0.0)
+    fecha_pago = db.Column(db.Date, nullable=True)
+    metodo_pago = db.Column(db.String(50), nullable=True)
+    estado = db.Column(db.String(20), default='PENDIENTE')  # PENDIENTE / PAGADO
+
 class IngresoExtraordinario(db.Model):
     __tablename__ = 'ingresos_extraordinarios'
     id = db.Column(db.Integer, primary_key=True)
@@ -1361,7 +1381,7 @@ def tesoreria_gastos():
         if _m > 12:
             _m = 1; _y += 1
     meses_lista = list(reversed(meses_lista))
-    return render_template('tesoreria_gastos.html', gastos=gastos_mes, proyectos=proyectos, mes_actual=mes_filtro, meses_lista=meses_lista, total_admin=total_admin, total_proyecto=total_proyecto, total_cuotas_mes=total_cuotas_mes, balance_cuotas=total_cuotas_mes-total_admin)
+    return render_template('tesoreria_gastos.html', gastos=gastos_mes, proyectos=proyectos, mes_actual=mes_filtro, meses_lista=meses_lista, total_admin=total_admin, total_proyecto=total_proyecto, total_cuotas_mes=total_cuotas_mes, balance_cuotas=total_cuotas_mes-total_admin, gastos_con_recuperar={r.gasto_id for r in GastoPorRecuperar.query.all()})
 
 @app.route('/tesoreria/gastos/nuevo', methods=['POST'])
 def nuevo_gasto():
@@ -1397,8 +1417,130 @@ def nuevo_gasto():
     )
     db.session.add(gasto)
     db.session.commit()
+    if request.form.get('por_recuperar'):
+        return redirect(url_for('gasto_por_recuperar_nuevo', gasto_id=gasto.id))
     flash(f'Gasto registrado: {gasto.concepto} - ${gasto.monto:,.2f} con comprobante', 'success')
     return redirect(url_for('tesoreria_gastos', mes=mes_anio))
+
+
+@app.route('/tesoreria/gastos-por-recuperar')
+def gastos_por_recuperar():
+    # GASTOS POR RECUPERAR: compras pagadas con dinero del club que los socios van a devolver.
+    # El gasto ya quedo como egreso; cada reintegro entra como OTROS INGRESOS en el mes que se recibe.
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('rol') not in ROLES_TESORERIA:
+        return redirect(url_for('tesoreria_mis_estados'))
+    recuperaciones = []
+    for rec in GastoPorRecuperar.query.order_by(GastoPorRecuperar.fecha.desc()).all():
+        gasto = Gasto.query.get(rec.gasto_id)
+        filas = []
+        for row in ReintegroSocio.query.filter_by(recuperar_id=rec.id).all():
+            socio = Socio.query.get(row.socio_id)
+            filas.append({'row': row, 'socio': socio, 'pendiente': round((row.monto_asignado or 0) - (row.monto_pagado or 0), 2)})
+        filas.sort(key=lambda f: (f['socio'].nombre_completo if f['socio'] else ''))
+        total_asignado = round(sum([(f['row'].monto_asignado or 0) for f in filas]), 2)
+        total_pagado = round(sum([(f['row'].monto_pagado or 0) for f in filas]), 2)
+        recuperaciones.append({'rec': rec, 'gasto': gasto, 'filas': filas,
+                               'total_asignado': total_asignado, 'total_pagado': total_pagado,
+                               'pendiente': round(total_asignado - total_pagado, 2)})
+    total_pendiente = round(sum([r['pendiente'] for r in recuperaciones]), 2)
+    total_recuperado = round(sum([r['total_pagado'] for r in recuperaciones]), 2)
+    return render_template('gastos_por_recuperar.html', recuperaciones=recuperaciones,
+                           total_pendiente=total_pendiente, total_recuperado=total_recuperado)
+
+@app.route('/tesoreria/gasto-por-recuperar/nuevo', methods=['GET', 'POST'])
+def gasto_por_recuperar_nuevo():
+    if 'user_id' not in session or session.get('rol') not in ROLES_TESORERIA:
+        return redirect(url_for('login'))
+    gasto_id = request.args.get('gasto_id') or request.form.get('gasto_id')
+    if request.method == 'POST':
+        gasto = Gasto.query.get(int(gasto_id)) if gasto_id else None
+        if not gasto:
+            flash('Selecciona un gasto.', 'danger')
+            return redirect(url_for('gastos_por_recuperar'))
+        if GastoPorRecuperar.query.filter_by(gasto_id=gasto.id).first():
+            flash('Ese gasto ya tiene un control por recuperar.', 'warning')
+            return redirect(url_for('gastos_por_recuperar'))
+        rec = GastoPorRecuperar(gasto_id=gasto.id, fecha=gasto.fecha, concepto=gasto.concepto,
+                                monto_total=gasto.monto, estado='PENDIENTE')
+        db.session.add(rec)
+        db.session.flush()
+        creados = 0
+        for socio in Socio.query.filter_by(es_activo=True).all():
+            try:
+                monto = round(float(request.form.get(f'cuota_{socio.id}') or 0), 2)
+            except Exception:
+                monto = 0.0
+            if monto > 0:
+                db.session.add(ReintegroSocio(recuperar_id=rec.id, socio_id=socio.id, monto_asignado=monto))
+                creados += 1
+        db.session.commit()
+        flash(f'Control por recuperar creado: {creados} socios, ${gasto.monto:,.2f}.', 'success')
+        return redirect(url_for('gastos_por_recuperar'))
+    gasto_sel = Gasto.query.get(int(gasto_id)) if gasto_id else None
+    ya = {r.gasto_id for r in GastoPorRecuperar.query.all()}
+    gastos_disponibles = [g for g in Gasto.query.filter_by(centro_costo='ADMINISTRATIVO').order_by(Gasto.fecha.desc()).limit(100).all() if g.id not in ya]
+    socios = Socio.query.filter_by(es_activo=True).order_by(Socio.nombre_completo).all()
+    # Reparto exacto por defecto: centavos repartidos para que la suma cuadre con el gasto
+    cuotas_def = {}
+    if gasto_sel and socios:
+        total_centavos = int(round(gasto_sel.monto * 100))
+        base = total_centavos // len(socios)
+        resto = total_centavos - base * len(socios)
+        for i, s in enumerate(socios):
+            cuotas_def[s.id] = round((base + (1 if i < resto else 0)) / 100.0, 2)
+    return render_template('gasto_por_recuperar_nuevo.html', gasto_sel=gasto_sel,
+                           gastos_disponibles=gastos_disponibles, socios=socios, cuotas_def=cuotas_def)
+
+@app.route('/tesoreria/gasto-por-recuperar/<int:rec_id>/abono', methods=['POST'])
+def registrar_abono_reintegro(rec_id):
+    if 'user_id' not in session or session.get('rol') not in ROLES_TESORERIA:
+        return redirect(url_for('login'))
+    rec = GastoPorRecuperar.query.get_or_404(rec_id)
+    row = ReintegroSocio.query.get(request.form.get('reintegro_id'))
+    if not row or row.recuperar_id != rec.id:
+        flash('Registro no encontrado.', 'danger')
+        return redirect(url_for('gastos_por_recuperar'))
+    try:
+        monto = round(float(request.form.get('monto') or 0), 2)
+    except Exception:
+        monto = 0.0
+    _f = request.form.get('fecha')
+    try:
+        fecha = datetime.strptime(_f, '%Y-%m-%d').date() if _f else datetime.now().date()
+    except Exception:
+        fecha = datetime.now().date()
+    metodo = to_upper(request.form.get('metodo_pago'))
+    pendiente = round((row.monto_asignado or 0) - (row.monto_pagado or 0), 2)
+    if monto <= 0:
+        flash('El monto debe ser mayor a cero.', 'warning')
+        return redirect(url_for('gastos_por_recuperar'))
+    if monto > pendiente:
+        monto = pendiente
+        flash(f'Se ajusto el abono a lo pendiente: ${monto:,.2f}.', 'info')
+    row.monto_pagado = round((row.monto_pagado or 0) + monto, 2)
+    if row.monto_pagado >= (row.monto_asignado or 0) - 0.005:
+        row.estado = 'PAGADO'
+    row.fecha_pago = fecha
+    row.metodo_pago = metodo
+    # El reintegro entra a caja como OTROS INGRESOS en el mes que se recibe (no es cuota, no es donacion)
+    socio = Socio.query.get(row.socio_id)
+    nombre_socio = socio.nombre_completo if socio else ''
+    mes_anio = f"{MESES_NOMBRES[fecha.month - 1]} {fecha.year}"
+    ing = IngresoExtraordinario(fecha=fecha, mes_anio=mes_anio,
+                                concepto=f"REINTEGRO {rec.concepto} - {nombre_socio}",
+                                monto=monto, tipo='OTROS INGRESOS', origen=nombre_socio,
+                                referencia=f"REINTEGRO GASTO #{rec.gasto_id}")
+    db.session.add(ing)
+    filas = ReintegroSocio.query.filter_by(recuperar_id=rec.id).all()
+    if all([(f.estado or '') == 'PAGADO' for f in filas]):
+        rec.estado = 'PAGADO'
+    elif any([(f.monto_pagado or 0) > 0 for f in filas]):
+        rec.estado = 'PARCIAL'
+    db.session.commit()
+    flash(f'Reintegro registrado: {nombre_socio} - ${monto:,.2f}.', 'success')
+    return redirect(url_for('gastos_por_recuperar'))
 
 @app.route('/tesoreria/gastos/editar/<int:gasto_id>', methods=['POST'])
 def editar_gasto(gasto_id):
