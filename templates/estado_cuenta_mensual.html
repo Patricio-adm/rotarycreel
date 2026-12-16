@@ -247,7 +247,7 @@ body{background:white !important; font-size:10px;}
 </div>
 
 
-<!-- MODAL OTROS REPORTES: ANUAL o SEMESTRAL, abre en pestaña nueva -->
+<!-- MODAL OTROS REPORTES: ESTADO DE CUENTA o CUOTAS VS GASTOS ADMIN, abre en pestaña nueva -->
 <div class="modal fade" id="modalOtrosReportes" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog"><div class="modal-content">
     <div class="modal-header" style="background:#17458F; color:white;">
@@ -255,15 +255,28 @@ body{background:white !important; font-size:10px;}
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
     </div>
     <div class="modal-body">
-      <label class="fw-bold" style="font-size:11px;">TIPO DE REPORTE:</label>
+      <label class="fw-bold" style="font-size:11px;">REPORTE:</label>
+      <select id="tipoInforme" class="form-select form-select-sm fw-bold mb-3" style="font-size:11px;">
+        <option value="ESTADO">ESTADO DE CUENTA</option>
+        <option value="CUOTAS">CUOTAS VS GASTOS ADMINISTRATIVOS</option>
+      </select>
+      <label class="fw-bold" style="font-size:11px;">PERIODO:</label>
       <select id="tipoReporte" class="form-select form-select-sm fw-bold mb-3" style="font-size:11px;">
         <option value="ANUAL">ANUAL</option>
         <option value="SEMESTRAL">SEMESTRAL</option>
       </select>
-      <label class="fw-bold" style="font-size:11px;">AÑO:</label>
-      <select id="anioReporte" class="form-select form-select-sm fw-bold mb-3" style="font-size:11px;">
-        {% for a in anios_lista %}<option value="{{ a }}" {% if a==anio_filtro %}selected{% endif %}>{{ a }}</option>{% endfor %}
-      </select>
+      <div id="divMesReporte" style="display:none;">
+        <label class="fw-bold" style="font-size:11px;">MES:</label>
+        <select id="mesReporte" class="form-select form-select-sm fw-bold mb-3" style="font-size:11px;">
+          {% for m in meses_lista %}<option value="{{ m }}" {% if m==mes_actual %}selected{% endif %}>{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+      <div id="divAnioReporte">
+        <label class="fw-bold" style="font-size:11px;">AÑO:</label>
+        <select id="anioReporte" class="form-select form-select-sm fw-bold mb-3" style="font-size:11px;">
+          {% for a in anios_lista %}<option value="{{ a }}" {% if a==anio_filtro %}selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select>
+      </div>
       <small id="notaAnioReporte" class="text-muted d-block mb-3" style="font-size:10px;"></small>
       <div id="divSemestreReporte" style="display:none;">
         <label class="fw-bold" style="font-size:11px;">SEMESTRE:</label>
@@ -275,35 +288,69 @@ body{background:white !important; font-size:10px;}
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">CANCELAR</button>
-      <button type="button" class="btn btn-success btn-sm fw-bold" onclick="generarOtroReporte()">GENERAR ESTADO DE CUENTA</button>
+      <button type="button" class="btn btn-success btn-sm fw-bold" onclick="generarOtroReporte()">GENERAR REPORTE</button>
     </div>
   </div></div>
 </div>
 <script>
-function actualizarNotaReporte(){
-  var tipo = document.getElementById('tipoReporte').value;
-  var anio = parseInt(document.getElementById('anioReporte').value, 10);
-  var nota = document.getElementById('notaAnioReporte');
-  if (tipo === 'ANUAL') {
-    nota.textContent = 'AÑO ROTARIO ' + anio + '/' + (anio + 1) + ': JULIO ' + anio + ' - JUNIO ' + (anio + 1);
-  } else {
-    nota.textContent = 'SEMESTRE DE ' + anio + ': ENERO - JUNIO o JULIO - DICIEMBRE';
-  }
+function opcionesPeriodo(){
+  var informe = document.getElementById('tipoInforme').value;
+  var sel = document.getElementById('tipoReporte');
+  var actual = sel.value;
+  var opts = (informe === 'CUOTAS') ? [['MENSUAL','MENSUAL'],['SEMESTRAL','SEMESTRAL'],['ANUAL','ANUAL']] : [['ANUAL','ANUAL'],['SEMESTRAL','SEMESTRAL']];
+  sel.innerHTML = '';
+  opts.forEach(function(o){ var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+  if (opts.some(function(o){ return o[0] === actual; })) { sel.value = actual; }
+  actualizarVisibilidadReporte();
 }
-document.getElementById('tipoReporte').addEventListener('change', function(){
-  document.getElementById('divSemestreReporte').style.display = (this.value === 'SEMESTRAL') ? 'block' : 'none';
+function actualizarVisibilidadReporte(){
+  var periodo = document.getElementById('tipoReporte').value;
+  document.getElementById('divMesReporte').style.display = (periodo === 'MENSUAL') ? 'block' : 'none';
+  document.getElementById('divAnioReporte').style.display = (periodo === 'MENSUAL') ? 'none' : 'block';
+  document.getElementById('divSemestreReporte').style.display = (periodo === 'SEMESTRAL') ? 'block' : 'none';
   actualizarNotaReporte();
-});
-document.getElementById('anioReporte').addEventListener('change', actualizarNotaReporte);
-actualizarNotaReporte();
+}
+function actualizarNotaReporte(){
+  var informe = document.getElementById('tipoInforme').value;
+  var periodo = document.getElementById('tipoReporte').value;
+  var anio = parseInt(document.getElementById('anioReporte').value, 10);
+  var rango = '';
+  if (periodo === 'MENSUAL') {
+    rango = 'MES: ' + document.getElementById('mesReporte').value;
+  } else if (periodo === 'ANUAL') {
+    rango = 'AÑO ROTARIO ' + anio + '/' + (anio + 1) + ': JULIO ' + anio + ' - JUNIO ' + (anio + 1);
+  } else {
+    rango = 'SEMESTRE DE ' + anio + ': ENERO - JUNIO o JULIO - DICIEMBRE';
+  }
+  document.getElementById('notaAnioReporte').textContent = (informe === 'CUOTAS' ? 'CUOTAS VS GASTOS ADMINISTRATIVOS - ' : 'ESTADO DE CUENTA - ') + rango;
+}
 function generarOtroReporte(){
-  var tipo = document.getElementById('tipoReporte').value;
+  var informe = document.getElementById('tipoInforme').value;
+  var periodo = document.getElementById('tipoReporte').value;
   var anio = document.getElementById('anioReporte').value;
-  var url = (tipo === 'ANUAL')
-    ? '/tesoreria/estado-cuenta-anual?anio=' + anio
-    : '/tesoreria/estado-cuenta-semestral?anio=' + anio + '&semestre=' + document.getElementById('semestreReporte').value;
+  var url = '';
+  if (informe === 'CUOTAS') {
+    url = '/tesoreria/cuotas-vs-gastos?periodo=' + periodo.toLowerCase();
+    if (periodo === 'MENSUAL') {
+      url += '&mes=' + encodeURIComponent(document.getElementById('mesReporte').value);
+    } else {
+      url += '&anio=' + anio;
+      if (periodo === 'SEMESTRAL') { url += '&semestre=' + document.getElementById('semestreReporte').value; }
+    }
+  } else {
+    if (periodo === 'ANUAL') {
+      url = '/tesoreria/estado-cuenta-anual?anio=' + anio;
+    } else {
+      url = '/tesoreria/estado-cuenta-semestral?anio=' + anio + '&semestre=' + document.getElementById('semestreReporte').value;
+    }
+  }
   window.open(url, '_blank');
 }
+document.getElementById('tipoInforme').addEventListener('change', opcionesPeriodo);
+document.getElementById('tipoReporte').addEventListener('change', actualizarVisibilidadReporte);
+document.getElementById('anioReporte').addEventListener('change', actualizarNotaReporte);
+document.getElementById('mesReporte').addEventListener('change', actualizarNotaReporte);
+opcionesPeriodo();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <style>
