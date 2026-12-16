@@ -2083,6 +2083,74 @@ def estado_cuenta_anual():
                            ingresos_extra=ingresos_extra_all, eventos_semestre=eventos_all,
                            anios_lista=anios_lista)
 
+
+@app.route('/tesoreria/cuotas-vs-gastos')
+def cuotas_vs_gastos():
+    # REPORTE: ingresos por CUOTAS SOCIALES vs GASTOS ADMINISTRATIVOS.
+    # Periodo MENSUAL, SEMESTRAL o ANUAL (año rotario JUL-JUN). TODOS pueden verlo.
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    periodo = (request.args.get('periodo') or 'mensual').strip().lower()
+    if periodo not in ('mensual', 'semestral', 'anual'):
+        periodo = 'mensual'
+    anio = datetime.now().year
+    semestre = 1
+    if periodo == 'mensual':
+        mes = (request.args.get('mes') or '').strip().upper()
+        try:
+            nombre_mes, anio_mes = mes.split()
+            if nombre_mes not in MESES_NOMBRES or int(anio_mes) < 2024:
+                raise ValueError
+        except Exception:
+            mes = f"{MESES_NOMBRES[datetime.now().month - 1]} {datetime.now().year}"
+        meses_str = [mes]
+        titulo_periodo = mes
+    elif periodo == 'semestral':
+        try:
+            anio = int(request.args.get('anio', datetime.now().year))
+        except Exception:
+            anio = datetime.now().year
+        try:
+            semestre = int(request.args.get('semestre', 1 if datetime.now().month <= 6 else 2))
+        except Exception:
+            semestre = 1
+        if semestre not in (1, 2):
+            semestre = 1
+        anio = max(2024, min(anio, datetime.now().year + 1))
+        meses_nums = [1, 2, 3, 4, 5, 6] if semestre == 1 else [7, 8, 9, 10, 11, 12]
+        meses_str = [f"{MESES_NOMBRES[m - 1]} {anio}" for m in meses_nums]
+        # El club se fundo en NOV 2024: quitar meses anteriores a la fundacion
+        meses_str = [ms for ms in meses_str if not (anio == 2024 and MESES_NOMBRES.index(ms.split()[0]) + 1 < 11)]
+        titulo_periodo = f"ENERO - JUNIO {anio}" if semestre == 1 else f"JULIO - DICIEMBRE {anio}"
+    else:
+        try:
+            anio = int(request.args.get('anio', datetime.now().year))
+        except Exception:
+            anio = datetime.now().year
+        anio = max(2024, min(anio, datetime.now().year + 1))
+        pares_mes = [(anio, m) for m in [7, 8, 9, 10, 11, 12]] + [(anio + 1, m) for m in [1, 2, 3, 4, 5, 6]]
+        pares_mes = [(y, m) for (y, m) in pares_mes if (y, m) >= (2024, 11)]
+        meses_str = [f"{MESES_NOMBRES[m - 1]} {y}" for (y, m) in pares_mes]
+        titulo_periodo = f"AÑO ROTARIO {anio}/{anio + 1}"
+    detalle_meses = []
+    tot_cuotas = tot_gadm = 0.0
+    gastos_all = []
+    for ms in meses_str:
+        tot = _totales_mes(ms)
+        detalle_meses.append({'mes': ms, 'cuotas': tot['cuotas'], 'gastos_admin': tot['gastos_admin'],
+                              'diferencia': tot['cuotas'] - tot['gastos_admin']})
+        tot_cuotas += tot['cuotas']
+        tot_gadm += tot['gastos_admin']
+        gastos_all += list(tot['gastos_admin_list'])
+    diferencia = tot_cuotas - tot_gadm
+    cobertura = (tot_cuotas / tot_gadm * 100.0) if tot_gadm else (100.0 if tot_cuotas else 0.0)
+    return render_template('cuotas_vs_gastos.html',
+                           periodo=periodo, titulo_periodo=titulo_periodo, anio=anio, semestre=semestre,
+                           meses_lista=meses_str, detalle_meses=detalle_meses,
+                           total_cuotas=tot_cuotas, total_gastos_admin=tot_gadm,
+                           diferencia=diferencia, cobertura=cobertura,
+                           gastos_admin=sorted(gastos_all, key=lambda g: g.fecha or date(2024, 11, 23), reverse=True))
+
 @app.route('/tesoreria/recaudacion-mensual')
 def recaudacion_mensual():
     # RECAUDACION MENSUAL REDISEÑADA: todos los ingresos (cuotas, proyectos, donaciones, otros)
