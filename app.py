@@ -1690,7 +1690,7 @@ def _anotar_etiquetas_ingresos(ingresos):
 # Ej: debo JUN y JUL, pago en ENE 2027 -> JUN y JUL quedan PAGADOS, el dinero entra en ENE 2027.
 # Pagos con fecha_pago anterior a 2027-01-01 siguen la regla vieja (se contabilizan en mes_anio)
 # para no reescribir el historial ya auditado.
-FECHA_NUEVA_REGLA_CUOTAS = date(2027, 1, 1)
+FECHA_NUEVA_REGLA_CUOTAS = date(2026, 12, 1)  # Desde DIC 2026 el dinero de una cuota cuenta en el mes en que se PAGA
 
 def _mes_contable_cuota(pago):
     """Mes en que se contabiliza el dinero de una cuota social."""
